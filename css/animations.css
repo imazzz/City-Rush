@@ -1,1 +1,132 @@
 
+/* ENTRADAS DE PANTALLA */
+
+.screen.active {
+    animation: screenAppear 0.45s ease both;
+}
+
+@keyframes screenAppear {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ELEMENTOS DEL MENÚ */
+
+.hero-content {
+    animation: slideInLeft 0.8s ease both;
+}
+
+.hero-art {
+    animation: slideInRight 0.9s ease both;
+}
+
+@keyframes slideInLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-35px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes slideInRight {
+    from {
+        opacity: 0;
+        transform: translateX(35px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* CIUDAD DE PORTADA */
+
+.city-preview {
+    animation: cityFloat 6s ease-in-out infinite;
+}
+
+@keyframes cityFloat {
+    0%, 100% {
+        transform: perspective(900px) rotateY(-9deg) rotateX(3deg) translateY(0);
+    }
+    50% {
+        transform: perspective(900px) rotateY(-9deg) rotateX(3deg) translateY(-10px);
+    }
+}
+
+.floating-card {
+    animation: cardFloat 4s ease-in-out infinite;
+}
+
+.card-bottom {
+    animation-delay: -2s;
+}
+
+@keyframes cardFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-9px);
+    }
+}
+
+/* CÍRCULOS DECORATIVOS */
+
+.orbit-one {
+    animation: orbitPulse 8s ease-in-out infinite;
+}
+
+.orbit-two {
+    animation: orbitPulse 11s ease-in-out infinite reverse;
+}
+
+@keyframes orbitPulse {
+    0%, 100% {
+        opacity: 0.35;
+        transform: scale(0.96);
+    }
+    50% {
+        opacity: 0.8;
+        transform: scale(1.04);
+    }
+}
+
+/* BOTONES */
+
+button:active {
+    transform: scale(0.97);
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible,
+.header-button:focus-visible {
+    outline: 2px solid #63e6be;
+    outline-offset: 4px;
+}
+
+/* AJUSTES DE ACCESIBILIDAD */
+
+body.no-animations *,
+body.no-animations *::before,
+body.no-animations *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
