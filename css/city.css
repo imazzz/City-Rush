@@ -1,1 +1,344 @@
 
+.game-screen {
+    height: 100vh;
+    min-height: 600px;
+    overflow: hidden;
+    background: #111d2d;
+}
+
+.game-header {
+    position: relative;
+    z-index: 5;
+    height: 76px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 25px;
+    border-bottom: 1px solid var(--border);
+    background: #17263b;
+}
+
+.game-logo {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 12px;
+    color: #102032;
+    background: linear-gradient(135deg, #63e6be, #70a5ff);
+    font-size: 26px;
+    font-weight: 900;
+}
+
+.city-heading {
+    min-width: 140px;
+}
+
+.city-heading strong, .city-heading small {
+    display: block;
+}
+
+.city-heading strong {
+    font-size: 14px;
+}
+
+.city-heading small {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+}
+
+.city-stat {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #ffffff07;
+    font-size: 12px;
+}
+
+.game-header .header-button {
+    margin-left: auto;
+}
+
+.game-header .header-button + .header-button {
+    margin-left: -10px;
+}
+
+.game-layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    height: calc(100vh - 76px);
+}
+
+.game-sidebar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 25px 15px;
+    border-right: 1px solid var(--border);
+    background: #17263b;
+}
+
+.game-sidebar h3 {
+    margin: 0 0 12px 8px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 2px;
+}
+
+.build-button {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    color: white;
+    background: transparent;
+    text-align: left;
+    transition: 0.2s;
+}
+
+.build-button:hover {
+    border-color: #63e6be35;
+    background: #63e6be12;
+    transform: translateX(3px);
+}
+
+.build-button span {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.sidebar-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+    padding: 15px 8px;
+    border-top: 1px solid var(--border);
+}
+
+.sidebar-bottom span {
+    color: var(--muted);
+    font-size: 9px;
+    letter-spacing: 1px;
+}
+
+.sidebar-bottom strong {
+    color: var(--primary);
+    font-size: 20px;
+}
+
+.city-area {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 25px;
+    overflow: auto;
+}
+
+.city-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.city-toolbar h2 {
+    margin-top: 9px;
+    font-size: 22px;
+}
+
+.city-date {
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: #c4d2e4;
+    background: #ffffff08;
+    font-size: 11px;
+}
+
+.city-world {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: 1;
+    min-height: 400px;
+    margin-top: 25px;
+    overflow: hidden;
+    border: 1px solid #ffffff10;
+    border-radius: 20px;
+    background:
+        radial-gradient(ellipse at center, #294a49 0%, #1c353d 55%, #142737 100%);
+}
+
+.world-label {
+    position: absolute;
+    top: 22px;
+    left: 22px;
+    z-index: 2;
+    padding: 10px 14px;
+    border: 1px solid #ffffff20;
+    border-radius: 9px;
+    color: #c6f7df;
+    background: #102d2cbb;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.city-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 34px);
+    grid-template-rows: repeat(10, 34px);
+    gap: 3px;
+    padding: 20px;
+    border-radius: 10px;
+    background: #183c34;
+    box-shadow: 0 25px 60px #00000045;
+    transform: rotateX(55deg) rotateZ(45deg) scale(1.05);
+    transform-style: preserve-3d;
+}
+
+.city-tile {
+    border: 1px solid #ffffff0a;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #5d9c68, #3e8056);
+    box-shadow: inset -3px -3px 0 #00000012;
+}
+
+.city-tile:nth-child(3n) {
+    background: linear-gradient(135deg, #6aab70, #4a8d59);
+}
+
+.city-tile:nth-child(7n) {
+    background: linear-gradient(135deg, #7aaf73, #548b5e);
+}
+
+.world-hint {
+    position: absolute;
+    bottom: 20px;
+    color: #c5d5d2;
+    font-size: 11px;
+}
+
+.bottom-toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+}
+
+.bottom-toolbar button {
+    flex: 1;
+    min-width: 100px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: white;
+    background: #1a2a40;
+    font-size: 10px;
+    font-weight: 800;
+    transition: 0.2s;
+}
+
+.bottom-toolbar button:hover {
+    border-color: var(--primary);
+    background: #63e6be12;
+}
+
+@media (max-width: 850px) {
+    .game-header {
+        gap: 9px;
+        padding: 0 12px;
+    }
+
+    .city-stat {
+        gap: 5px;
+        padding: 9px;
+        font-size: 10px;
+    }
+
+    .game-layout {
+        grid-template-columns: 65px 1fr;
+    }
+
+    .game-sidebar {
+        padding: 20px 7px;
+    }
+
+    .game-sidebar h3, .build-button span,
+    .sidebar-bottom {
+        display: none;
+    }
+
+    .build-button {
+        justify-content: center;
+        padding: 13px 5px;
+        font-size: 18px;
+    }
+
+    .city-area {
+        padding: 15px;
+    }
+
+    .city-heading {
+        min-width: 90px;
+    }
+}
+
+@media (max-width: 550px) {
+    .game-header {
+        height: auto;
+        min-height: 70px;
+        flex-wrap: wrap;
+        padding: 10px;
+    }
+
+    .game-screen {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+    }
+
+    .game-layout {
+        height: auto;
+        min-height: calc(100vh - 70px);
+    }
+
+    .city-heading small {
+        display: none;
+    }
+
+    .game-header .header-button {
+        margin-left: 0;
+    }
+
+    .city-stat {
+        padding: 7px;
+    }
+
+    .city-stat span {
+        display: none;
+    }
+
+    .city-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .city-world {
+        min-height: 450px;
+    }
+
+    .city-grid {
+        transform: rotateX(55deg) rotateZ(45deg) scale(0.75);
+    }
+}
+
