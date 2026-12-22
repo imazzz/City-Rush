@@ -1,18 +1,379 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>CITY RUSH</title>
+
+    <meta name="theme-color" content="#101a2b">
+    <meta name="description" content="Construye, gestiona y desarrolla tu propia ciudad en CITY RUSH.">
 
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/city.css">
     <link rel="stylesheet" href="css/animations.css">
 </head>
+
 <body>
 
-    <h1>CITY RUSH</h1>
-    <p>Tu ciudad. Tus decisiones.</p>
+    <!-- FONDO GENERAL -->
+    <div class="background-effects">
+        <div class="background-glow glow-one"></div>
+        <div class="background-glow glow-two"></div>
+    </div>
+
+    <!-- MENÚ PRINCIPAL -->
+    <main id="main-menu" class="screen active">
+
+        <header class="top-header">
+            <div class="brand">
+                <div class="brand-symbol">C</div>
+                <div>
+                    <h2>CITY RUSH</h2>
+                    <span>YOUR WORLD, YOUR RULES</span>
+                </div>
+            </div>
+
+            <button class="header-button" onclick="openSettings()">
+                ⚙ Ajustes
+            </button>
+        </header>
+
+        <section class="hero">
+
+            <div class="hero-content">
+
+                <div class="version-label">
+                    <span class="online-dot"></span>
+                    CITY BUILDER EXPERIENCE
+                </div>
+
+                <h1>
+                    BUILD YOUR
+                    <span>OWN WORLD.</span>
+                </h1>
+
+                <p class="hero-description">
+                    Desde un pequeño barrio hasta una metrópolis gigantesca.
+                    Cada decisión cambia el futuro de tu ciudad.
+                </p>
+
+                <div class="main-actions">
+
+                    <button class="primary-button" onclick="newCity()">
+                        <span>＋</span> NUEVA CIUDAD
+                    </button>
+
+                    <button id="continue-button"
+                            class="secondary-button"
+                            onclick="continueGame()">
+                        ▶ CONTINUAR
+                    </button>
+
+                </div>
+
+                <div class="hero-features">
+                    <div>
+                        <strong>∞</strong>
+                        <span>CREATIVIDAD</span>
+                    </div>
+
+                    <div>
+                        <strong>🏙</strong>
+                        <span>CIUDADES</span>
+                    </div>
+
+                    <div>
+                        <strong>⌂</strong>
+                        <span>GESTIÓN</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="hero-art">
+
+                <div class="city-orbit orbit-one"></div>
+                <div class="city-orbit orbit-two"></div>
+
+                <div class="floating-card card-top">
+                    <span>🏙️</span>
+                    <div>
+                        <strong>YOUR CITY</strong>
+                        <small>Your next adventure</small>
+                    </div>
+                </div>
+
+                <div class="city-preview">
+                    <div class="preview-sky"></div>
+                    <div class="preview-sun"></div>
+
+                    <div class="preview-building building-one"></div>
+                    <div class="preview-building building-two"></div>
+                    <div class="preview-building building-three"></div>
+                    <div class="preview-building building-four"></div>
+                    <div class="preview-building building-five"></div>
+
+                    <div class="preview-road"></div>
+                    <div class="preview-ground"></div>
+                </div>
+
+                <div class="floating-card card-bottom">
+                    <span>🌳</span>
+                    <div>
+                        <strong>START SMALL</strong>
+                        <small>Dream big</small>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <footer class="main-footer">
+            <span>© CITY RUSH</span>
+            <span>CREATE · BUILD · EXPAND</span>
+            <span>VERSION 0.1</span>
+        </footer>
+
+    </main>
+
+
+    <!-- PANTALLA DE CREACIÓN DE CIUDAD -->
+    <section id="create-screen" class="screen secondary-screen">
+
+        <button class="back-button" onclick="showScreen('main-menu')">
+            ← VOLVER
+        </button>
+
+        <div class="creation-container">
+
+            <div class="section-tag">YOUR NEXT ADVENTURE</div>
+
+            <h1>CREATE YOUR CITY</h1>
+
+            <p class="section-description">
+                Diseña el comienzo de tu propia metrópolis.
+            </p>
+
+            <div class="creation-card">
+
+                <label for="city-name">NOMBRE DE LA CIUDAD</label>
+
+                <input
+                    id="city-name"
+                    type="text"
+                    maxlength="24"
+                    placeholder="Ej. New Horizon"
+                    value="New Horizon"
+                >
+
+                <label for="map-size">TAMAÑO DEL MAPA</label>
+
+                <select id="map-size">
+                    <option value="small">Pequeño — 40 × 40</option>
+                    <option value="medium" selected>Mediano — 60 × 60</option>
+                    <option value="large">Grande — 80 × 80</option>
+                </select>
+
+                <label for="difficulty">DIFICULTAD</label>
+
+                <select id="difficulty">
+                    <option value="easy">Relajada</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="hard">Desafiante</option>
+                </select>
+
+                <div class="creation-info">
+                    <span>🌱</span>
+                    <p>
+                        Cada gran ciudad comienza con un pequeño terreno.
+                        El futuro está en tus manos.
+                    </p>
+                </div>
+
+                <button class="primary-button full-button"
+                        onclick="createCity()">
+                    CREAR MI CIUDAD →
+                </button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- PANTALLA PRINCIPAL DEL JUEGO -->
+    <section id="game-screen" class="screen game-screen">
+
+        <header class="game-header">
+
+            <button class="game-logo" onclick="showScreen('main-menu')">
+                C
+            </button>
+
+            <div class="city-heading">
+                <strong id="display-city-name">New Horizon</strong>
+                <small>MI CIUDAD</small>
+            </div>
+
+            <div class="city-stat">
+                <span>💰</span>
+                <strong id="money-display">50.000 €</strong>
+            </div>
+
+            <div class="city-stat">
+                <span>👥</span>
+                <strong id="population-display">0</strong>
+            </div>
+
+            <div class="city-stat">
+                <span>😊</span>
+                <strong id="happiness-display">100%</strong>
+            </div>
+
+            <button class="header-button" onclick="saveGame()">
+                💾 Guardar
+            </button>
+
+            <button class="header-button" onclick="openSettings()">
+                ⚙
+            </button>
+
+        </header>
+
+        <div class="game-layout">
+
+            <aside class="game-sidebar">
+
+                <h3>CONSTRUIR</h3>
+
+                <button class="build-button" onclick="showBuildMessage('Viviendas')">
+                    🏠 <span>Viviendas</span>
+                </button>
+
+                <button class="build-button" onclick="showBuildMessage('Carreteras')">
+                    🛣️ <span>Carreteras</span>
+                </button>
+
+                <button class="build-button" onclick="showBuildMessage('Comercios')">
+                    🏪 <span>Comercios</span>
+                </button>
+
+                <button class="build-button" onclick="showBuildMessage('Servicios')">
+                    🏥 <span>Servicios</span>
+                </button>
+
+                <button class="build-button" onclick="showBuildMessage('Parques')">
+                    🌳 <span>Parques</span>
+                </button>
+
+                <button class="build-button" onclick="showBuildMessage('Decoración')">
+                    🗽 <span>Decoración</span>
+                </button>
+
+                <div class="sidebar-bottom">
+                    <span>FASE DE DESARROLLO</span>
+                    <strong>0.1</strong>
+                </div>
+
+            </aside>
+
+            <main class="city-area">
+
+                <div class="city-toolbar">
+                    <div>
+                        <span class="section-tag">CITY OVERVIEW</span>
+                        <h2>Tu ciudad empieza aquí</h2>
+                    </div>
+
+                    <div class="city-date">
+                        📅 Día 1 · Primavera
+                    </div>
+                </div>
+
+                <div class="city-world">
+
+                    <div class="world-label">
+                        🌱 TERRENO DISPONIBLE
+                    </div>
+
+                    <div id="city-grid" class="city-grid">
+                    </div>
+
+                    <div class="world-hint">
+                        El terreno está preparado para construir.
+                    </div>
+
+                </div>
+
+                <div class="bottom-toolbar">
+
+                    <button onclick="showBuildMessage('Mapa')">
+                        🗺️ MAPA
+                    </button>
+
+                    <button onclick="showBuildMessage('Economía')">
+                        📊 ECONOMÍA
+                    </button>
+
+                    <button onclick="showBuildMessage('Población')">
+                        👥 POBLACIÓN
+                    </button>
+
+                    <button onclick="showBuildMessage('Misiones')">
+                        🎯 MISIONES
+                    </button>
+
+                </div>
+
+            </main>
+
+        </div>
+
+    </section>
+
+
+    <!-- VENTANA DE AJUSTES -->
+    <div id="settings-modal" class="modal">
+
+        <div class="modal-card">
+
+            <button class="modal-close" onclick="closeSettings()">✕</button>
+
+            <div class="section-tag">PERSONALIZATION</div>
+            <h2>AJUSTES</h2>
+
+            <label class="setting-row">
+                <span>
+                    <strong>Animaciones</strong>
+                    <small>Efectos y movimientos visuales</small>
+                </span>
+                <input id="animations-setting" type="checkbox" checked>
+            </label>
+
+            <label class="setting-row">
+                <span>
+                    <strong>Sonido</strong>
+                    <small>Preparado para los sonidos futuros</small>
+                </span>
+                <input id="sound-setting" type="checkbox" checked>
+            </label>
+
+            <button class="primary-button full-button"
+                    onclick="saveSettings()">
+                GUARDAR AJUSTES
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- NOTIFICACIONES -->
+    <div id="notification" class="notification"></div>
 
     <script src="js/main.js"></script>
     <script src="js/city.js"></script>
@@ -20,5 +381,6 @@
     <script src="js/economy.js"></script>
     <script src="js/population.js"></script>
     <script src="js/missions.js"></script>
+
 </body>
 </html>
