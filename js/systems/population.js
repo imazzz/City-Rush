@@ -1,7 +1,7 @@
 
 /* =========================================
    CITY RUSH - SISTEMA DE POBLACIÓN
-   Habitantes, necesidades y vida cotidiana
+   Habitantes, necesidades y profesiones
 ========================================= */
 
 window.PopulationSystem = {
@@ -18,7 +18,15 @@ window.PopulationSystem = {
         "de la Colina", "del Lago"
     ],
 
+    professions: [
+        "Leñador",
+        "Cantero",
+        "Recolector de alimentos",
+        "Constructor"
+    ],
+
     ensure(city) {
+
         if (!city) return;
 
         if (!Number.isFinite(Number(city.population)) ||
@@ -46,6 +54,20 @@ window.PopulationSystem = {
         while (city.residents.length < city.population) {
             city.residents.push(this.createResident(city));
         }
+
+        // Compatibilidad con habitantes de partidas anteriores.
+        city.residents.forEach(resident => {
+
+            resident.occupation ||= "Sin especializar";
+            resident.activity ||= "En el campamento";
+
+            resident.health ??= 100;
+            resident.hunger ??= 100;
+            resident.energy ??= 100;
+            resident.wellbeing ??= 100;
+
+            resident.homeId ||= "campamento-inicial";
+        });
     },
 
     createResident(city) {
@@ -63,18 +85,29 @@ window.PopulationSystem = {
             ];
 
         return {
+
             id: "resident-" + city.residentSequence,
+
             name: firstName + " " + lastName,
+
             age: 18 + Math.floor(Math.random() * 28),
+
             occupation: "Sin especializar",
+
             activity: "En el campamento",
+
             health: 100,
             hunger: 100,
             energy: 100,
             wellbeing: 100,
+
             homeId: "campamento-inicial"
         };
     },
+
+    /* =====================================
+       VIVIENDAS
+    ===================================== */
 
     getHousingCapacity(city) {
 
@@ -89,6 +122,107 @@ window.PopulationSystem = {
         ).length;
 
         return 6 + shelters * 3;
+    },
+
+    /* =====================================
+       PUESTOS DE TRABAJO
+    ===================================== */
+
+    getWorkplaceCapacity(city) {
+
+        if (!city) return 0;
+
+        const buildings = Array.isArray(city.buildings)
+            ? city.buildings
+            : [];
+
+        const workplaces = buildings.filter(
+            building => building.type === "gathering"
+        ).length;
+
+        return workplaces * 3;
+    },
+
+    getAssignedWorkers(city) {
+
+        if (!city || !Array.isArray(city.residents)) {
+            return 0;
+        }
+
+        return city.residents.filter(
+            resident =>
+                this.professions.includes(resident.occupation)
+        ).length;
+    },
+
+    getAvailablePositions(city) {
+
+        return Math.max(
+            0,
+            this.getWorkplaceCapacity(city) -
+            this.getAssignedWorkers(city)
+        );
+    },
+
+    assignOccupation(residentId, occupation) {
+
+        const city = window.getCurrentCity?.();
+
+        if (!city) return;
+
+        this.ensure(city);
+
+        const resident = city.residents.find(
+            person => person.id === residentId
+        );
+
+        if (!resident) return;
+
+        if (
+            occupation !== "Sin especializar" &&
+            !this.professions.includes(occupation)
+        ) {
+            return;
+        }
+
+        if (occupation !== "Sin especializar") {
+
+            const capacity = this.getWorkplaceCapacity(city);
+
+            const assigned = this.getAssignedWorkers(city);
+
+            const alreadyAssigned =
+                this.professions.includes(resident.occupation);
+
+            const occupiedSlots =
+                assigned - (alreadyAssigned ? 1 : 0);
+
+            if (occupiedSlots >= capacity) {
+
+                window.showNotification?.(
+                    "No hay puestos libres. Construye otra zona de trabajo."
+                );
+
+                this.updateDisplay(city);
+                return;
+            }
+        }
+
+        resident.occupation = occupation;
+
+        if (occupation === "Sin especializar") {
+            resident.activity = "En el campamento";
+        } else {
+            resident.activity = "Asignado a " + occupation.toLowerCase();
+        }
+
+        this.updateDisplay(city);
+
+        window.refreshCitySave?.();
+
+        window.showNotification?.(
+            resident.name + ": " + occupation
+        );
     },
 
     /* =====================================
@@ -159,12 +293,12 @@ window.PopulationSystem = {
                 Math.min(
                     100,
                     Math.round(
-                        (resident.hunger + resident.energy +
+                        (resident.hunger +
+                         resident.energy +
                          resident.health) / 3
                     )
                 )
             );
-
         });
 
         const averageWellbeing = residents.reduce(
@@ -180,6 +314,7 @@ window.PopulationSystem = {
         city.day++;
 
         if (city.day > 30) {
+
             city.day = 1;
 
             const seasons = [
@@ -203,7 +338,7 @@ window.PopulationSystem = {
     },
 
     /* =====================================
-       INTERFAZ
+       INTERFAZ DE POBLACIÓN
     ===================================== */
 
     updateDisplay(city) {
@@ -250,22 +385,65 @@ window.PopulationSystem = {
             ? city.residents
             : [];
 
+        const capacity = this.getWorkplaceCapacity(city);
+        const assigned = this.getAssignedWorkers(city);
+        const available = Math.max(0, capacity - assigned);
+
+        const summary = `
+            <div class="work-summary">
+                <strong>🏕️ Puestos de trabajo</strong>
+                <span>${assigned} / ${capacity} ocupados</span>
+                <small>${available} puestos disponibles</small>
+            </div>
+        `;
+
         if (residents.length === 0) {
-            container.textContent = "Todavía no hay habitantes.";
+            container.innerHTML =
+                summary + "<p>Todavía no hay habitantes.</p>";
             return;
         }
 
-        container.innerHTML = residents.map(resident => {
+        const cards = residents.map(resident => {
 
             const name = this.escapeHTML(resident.name);
             const occupation = this.escapeHTML(resident.occupation);
             const activity = this.escapeHTML(resident.activity);
+            const id = this.escapeHTML(resident.id);
+
+            const options = [
+                `<option value="Sin especializar">Sin especializar</option>`
+            ];
+
+            this.professions.forEach(profession => {
+
+                const selected =
+                    resident.occupation === profession
+                        ? "selected"
+                        : "";
+
+                const isFull =
+                    available <= 0 &&
+                    resident.occupation !== profession &&
+                    !this.professions.includes(resident.occupation);
+
+                options.push(`
+                    <option
+                        value="${profession}"
+                        ${selected}
+                        ${isFull ? "disabled" : ""}
+                    >
+                        ${profession}
+                    </option>
+                `);
+            });
 
             return `
                 <article class="resident-card">
+
                     <div class="resident-avatar">👤</div>
 
                     <div class="resident-information">
+
                         <strong>${name}</strong>
 
                         <span>
@@ -280,10 +458,23 @@ window.PopulationSystem = {
                             <span>⚡ Energía: ${resident.energy}%</span>
                             <span>😊 Bienestar: ${resident.wellbeing}%</span>
                         </div>
+
+                        <label class="profession-label">
+                            Profesión
+                            <select
+                                class="profession-select"
+                                onchange="assignResidentOccupation('${id}', this.value)"
+                            >
+                                ${options.join("")}
+                            </select>
+                        </label>
+
                     </div>
                 </article>
             `;
         }).join("");
+
+        container.innerHTML = summary + cards;
     },
 
     escapeHTML(value) {
@@ -300,6 +491,21 @@ window.PopulationSystem = {
         );
     }
 
+};
+
+
+/* =========================================
+   ACCIONES GLOBALES
+========================================= */
+
+window.assignResidentOccupation = function(
+    residentId,
+    occupation
+) {
+    window.PopulationSystem.assignOccupation(
+        residentId,
+        occupation
+    );
 };
 
 
