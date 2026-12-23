@@ -125,7 +125,14 @@ function createCity() {
 
         buildings: [],
 
-        created: new Date().toISOString()
+resources: {
+    wood: 30,
+    stone: 20,
+    food: 50,
+    fiber: 15
+},
+
+created: new Date().toISOString()
 
     };
 
@@ -151,6 +158,21 @@ function openCity() {
         currentCity.buildings = [];
     }
 
+   if (!currentCity.resources) {
+    currentCity.resources = {
+        wood: 30,
+        stone: 20,
+        food: 50,
+        fiber: 15
+    };
+}
+
+currentCity.resources.wood ??= 30;
+currentCity.resources.stone ??= 20;
+currentCity.resources.food ??= 50;
+currentCity.resources.fiber ??= 15;
+
+updateResourceDisplay();
     if (!currentCity.mapDimension) {
         currentCity.mapDimension = 60;
     }
@@ -437,3 +459,32 @@ function showNotification(message) {
 
 }
 
+/* =========================================
+   CONEXIÓN CON EL MOTOR 3D
+========================================= */
+
+window.getCurrentCity = function() {
+    return currentCity;
+};
+
+
+window.updateResourceDisplay = function() {
+
+    if (!currentCity || !currentCity.resources) return;
+
+    document.getElementById("wood-display").textContent =
+        currentCity.resources.wood;
+
+    document.getElementById("stone-display").textContent =
+        currentCity.resources.stone;
+
+    document.getElementById("food-display").textContent =
+        currentCity.resources.food;
+
+};
+
+
+window.refreshCitySave = function() {
+    saveGame(false);
+    updateResourceDisplay();
+};
