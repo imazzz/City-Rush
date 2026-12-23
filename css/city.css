@@ -454,3 +454,69 @@
     }
 
 }
+
+/* =========================================
+   CITY RUSH - SISTEMA DE PROFESIONES
+========================================= */
+
+.work-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    grid-column: 1 / -1;
+    padding: 16px;
+    margin-bottom: 5px;
+    border: 1px solid #63e6be40;
+    border-radius: 12px;
+    background: #63e6be0d;
+}
+
+.work-summary strong {
+    color: #8cebc8;
+    font-size: 13px;
+}
+
+.work-summary span {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.work-summary small {
+    width: 100%;
+    color: #aab7c9;
+    font-size: 11px;
+}
+
+.profession-label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 9px;
+    color: #9fb3c9;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.profession-select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    outline: none;
+    color: white;
+    background: #17263b;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.profession-select:focus {
+    border-color: #63e6be;
+}
+
+.profession-select option {
+    color: white;
+    background: #17263b;
+}
