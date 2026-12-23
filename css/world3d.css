@@ -1,0 +1,90 @@
+/* =========================================
+   CITY RUSH - MOTOR VISUAL 3D
+========================================= */
+
+.city-area {
+    min-height: 0;
+}
+
+.city-world {
+    position: relative;
+    display: block;
+    isolation: isolate;
+    flex: 1;
+    min-height: 450px;
+    overflow: hidden;
+    border: 1px solid #ffffff18;
+    border-radius: 18px;
+    background: #9ec9d9;
+    box-shadow:
+        0 20px 55px #00000035,
+        inset 0 0 35px #ffffff12;
+}
+
+.city-world::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        linear-gradient(
+            180deg,
+            #ffffff08,
+            transparent 35%,
+            #071b1a12
+        );
+}
+
+#city-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    outline: none;
+    cursor: grab;
+    touch-action: none;
+}
+
+#city-canvas:active {
+    cursor: grabbing;
+}
+
+.world-label {
+    position: absolute;
+    z-index: 3;
+    top: 18px;
+    left: 18px;
+    pointer-events: none;
+    backdrop-filter: blur(12px);
+    background: #102d2ccc;
+}
+
+.world-hint {
+    position: absolute;
+    z-index: 3;
+    left: 18px;
+    bottom: 18px;
+    max-width: calc(100% - 36px);
+    padding: 11px 15px;
+    border: 1px solid #ffffff25;
+    border-radius: 10px;
+    color: #ffffff;
+    background: #102d2ccc;
+    backdrop-filter: blur(12px);
+    font-size: 11px;
+    line-height: 1.5;
+    pointer-events: none;
+}
+
+@media (max-width: 850px) {
+    .city-world {
+        min-height: 460px;
+    }
+
+    #city-canvas {
+        min-height: 460px;
+    }
+}
