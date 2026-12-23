@@ -553,9 +553,12 @@ function createNaturalVegetation() {
     let lightGrassIndex = 0;
 
     let shrubIndex = 0;
-    let shrubLightIndex = 0;
+let shrubLightIndex = 0;
 
-    let flowerIndex = 0;
+let stemIndex = 0;
+let yellowIndex = 0;
+let whiteIndex = 0;
+let purpleIndex = 0;
 
 
     // =====================================
@@ -640,70 +643,80 @@ function createNaturalVegetation() {
     }
 
 
-    // =====================================
-    // FLORES SILVESTRES
-    // =====================================
+   // =====================================
+// FLORES SILVESTRES
+// =====================================
 
-    for (let i = 0; i < flowerCount; i++) {
+for (let i = 0; i < flowerCount; i++) {
 
-        const position = getNaturalPosition();
+    const position = getNaturalPosition();
 
-        if (!position) continue;
+    if (!position) continue;
 
-        const x = position.x;
-        const z = position.z;
+    const x = position.x;
+    const z = position.z;
 
-        const flowerY = position.y + 0.55;
+    const flowerY = position.y + 0.55;
 
-        addWindInstance(
-            stems,
-            flowerIndex,
-            x,
-            position.y + 0.27,
-            z,
-            1,
-            0,
-            Math.random() * Math.PI * 2,
-            0.08
-        );
+    // Tallo: contador independiente.
+    addWindInstance(
+        stems,
+        stemIndex,
+        x,
+        position.y + 0.27,
+        z,
+        1,
+        0,
+        Math.random() * Math.PI * 2,
+        0.08
+    );
 
-        const choice = Math.random();
+    stemIndex++;
 
-        const flowerMesh =
-            choice < 0.33 ? yellowFlowers :
-            choice < 0.66 ? whiteFlowers :
-            purpleFlowers;
+    // Elegir color y utilizar su propio contador.
+    const choice = Math.random();
 
-        const flowerIndexForColor = flowerMesh.count === undefined
-            ? flowerIndex
-            : flowerIndex;
+    let flowerMesh;
+    let colorIndex;
 
-        const flowerScale = 0.65 + Math.random() * 0.6;
-
-        addWindInstance(
-            flowerMesh,
-            flowerIndexForColor,
-            x,
-            flowerY,
-            z,
-            flowerScale,
-            0,
-            Math.random() * Math.PI * 2,
-            0.12
-        );
-
-        flowerIndex++;
+    if (choice < 0.33) {
+        flowerMesh = yellowFlowers;
+        colorIndex = yellowIndex++;
+    } else if (choice < 0.66) {
+        flowerMesh = whiteFlowers;
+        colorIndex = whiteIndex++;
+    } else {
+        flowerMesh = purpleFlowers;
+        colorIndex = purpleIndex++;
     }
 
+    const flowerScale = 0.65 + Math.random() * 0.6;
+
+    addWindInstance(
+        flowerMesh,
+        colorIndex,
+        x,
+        flowerY,
+        z,
+        flowerScale,
+        0,
+        Math.random() * Math.PI * 2,
+        0.12
+    );
+}
 
     // Ajustar las cantidades reales.
-    grassDark.count = darkGrassIndex;
-    grassLight.count = lightGrassIndex;
+grassDark.count = darkGrassIndex;
+grassLight.count = lightGrassIndex;
 
-    shrubs.count = shrubIndex;
-    shrubsLight.count = shrubLightIndex;
+shrubs.count = shrubIndex;
+shrubsLight.count = shrubLightIndex;
 
-    stems.count = flowerIndex;
+stems.count = stemIndex;
+
+yellowFlowers.count = yellowIndex;
+whiteFlowers.count = whiteIndex;
+purpleFlowers.count = purpleIndex;
 
     // Los índices de flores se gestionan por separado
     // para cada color.
