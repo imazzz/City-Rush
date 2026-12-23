@@ -154,6 +154,10 @@ function openCity() {
 
     window.PopulationSystem?.ensure(currentCity);
 
+    // Guardar también los habitantes creados al cargar
+    // una partida antigua.
+    saveGame(false);
+
     if (!Array.isArray(currentCity.buildings)) {
         currentCity.buildings = [];
     }
