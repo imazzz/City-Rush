@@ -35,6 +35,7 @@ const treeMeshes = [];
 const waterObjects = [];
 const villagers = [];
 let lastAnimationTime = 0;
+const wildAnimals = [];
 const materials = {
     grass: new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -607,6 +608,429 @@ function updateVillagers(delta, time) {
 
 // Permite actualizar los habitantes desde main.js.
 window.refreshPopulationVisuals = refreshVillagers;
+
+/* =========================================
+   FAUNA DEL PALEOLÍTICO
+========================================= */
+
+// Materiales compartidos para optimizar el rendimiento.
+const animalMaterials = {
+    deer: new THREE.MeshStandardMaterial({
+        color: 0x98704b,
+        roughness: 1
+    }),
+
+    deerDark: new THREE.MeshStandardMaterial({
+        color: 0x493323,
+        roughness: 1
+    }),
+
+    rabbit: new THREE.MeshStandardMaterial({
+        color: 0xb5a18a,
+        roughness: 1
+    }),
+
+    rabbitDark: new THREE.MeshStandardMaterial({
+        color: 0x594638,
+        roughness: 1
+    }),
+
+    boar: new THREE.MeshStandardMaterial({
+        color: 0x554034,
+        roughness: 1
+    }),
+
+    boarDark: new THREE.MeshStandardMaterial({
+        color: 0x30251e,
+        roughness: 1
+    })
+};
+
+// Geometrías compartidas.
+const animalGeometries = {
+    body: new THREE.SphereGeometry(1, 8, 6),
+    head: new THREE.SphereGeometry(0.5, 8, 6),
+    leg: new THREE.CylinderGeometry(0.09, 0.11, 0.55, 5),
+    ear: new THREE.ConeGeometry(0.12, 0.42, 5)
+};
+
+
+// Construye un animal según su especie.
+function createAnimalModel(species) {
+
+    const animal = new THREE.Group();
+
+    let mainMaterial;
+    let darkMaterial;
+    let scale = 1;
+
+    if (species === "deer") {
+        mainMaterial = animalMaterials.deer;
+        darkMaterial = animalMaterials.deerDark;
+        scale = 1.15;
+    }
+
+    if (species === "rabbit") {
+        mainMaterial = animalMaterials.rabbit;
+        darkMaterial = animalMaterials.rabbitDark;
+        scale = 0.48;
+    }
+
+    if (species === "boar") {
+        mainMaterial = animalMaterials.boar;
+        darkMaterial = animalMaterials.boarDark;
+        scale = 0.85;
+    }
+
+    // Cuerpo.
+    const body = new THREE.Mesh(
+        animalGeometries.body,
+        mainMaterial
+    );
+
+    body.scale.set(0.75, 0.48, 1.15);
+    body.position.set(0, 0.85, 0);
+    animal.add(body);
+
+    // Cabeza.
+    const head = new THREE.Mesh(
+        animalGeometries.head,
+        mainMaterial
+    );
+
+    if (species === "deer") {
+        head.position.set(0, 1.35, 0.82);
+        head.scale.set(0.65, 0.8, 0.75);
+    }
+
+    if (species === "rabbit") {
+        head.position.set(0, 1.05, 0.55);
+        head.scale.set(0.8, 0.8, 0.8);
+    }
+
+    if (species === "boar") {
+        head.position.set(0, 0.95, 0.95);
+        head.scale.set(0.9, 0.65, 0.9);
+    }
+
+    animal.add(head);
+
+    // Hocico para los jabalíes.
+    if (species === "boar") {
+
+        const snout = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 7, 5),
+            darkMaterial
+        );
+
+        snout.position.set(0, 0.83, 1.35);
+        animal.add(snout);
+    }
+
+    // Orejas.
+    if (species === "rabbit") {
+
+        for (let side = -1; side <= 1; side += 2) {
+
+            const ear = new THREE.Mesh(
+                animalGeometries.ear,
+                darkMaterial
+            );
+
+            ear.position.set(
+                side * 0.2,
+                1.55,
+                0.48
+            );
+
+            ear.rotation.z = side * -0.15;
+
+            animal.add(ear);
+        }
+    }
+
+    // Patas.
+    const legs = [];
+
+    const legCount = species === "rabbit" ? 4 : 4;
+
+    for (let i = 0; i < legCount; i++) {
+
+        const front = i < 2;
+        const side = i % 2 === 0 ? -1 : 1;
+
+        const leg = new THREE.Mesh(
+            animalGeometries.leg,
+            darkMaterial
+        );
+
+        const z = front ? 0.58 : -0.58;
+
+        leg.position.set(
+            side * 0.34,
+            species === "rabbit" ? 0.43 : 0.48,
+            z
+        );
+
+        if (species === "rabbit") {
+            leg.scale.set(0.9, 0.8, 0.9);
+        }
+
+        animal.add(leg);
+        legs.push(leg);
+    }
+
+    // Cuernos sencillos para los ciervos.
+    if (species === "deer") {
+
+        for (let side = -1; side <= 1; side += 2) {
+
+            const antler = new THREE.Group();
+
+            const main = new THREE.Mesh(
+                new THREE.CylinderGeometry(
+                    0.045, 0.07, 0.75, 5
+                ),
+                darkMaterial
+            );
+
+            main.position.y = 0.32;
+            main.rotation.z = side * -0.18;
+
+            const branch = new THREE.Mesh(
+                new THREE.CylinderGeometry(
+                    0.035, 0.045, 0.38, 5
+                ),
+                darkMaterial
+            );
+
+            branch.position.set(
+                side * 0.12,
+                0.55,
+                0
+            );
+
+            branch.rotation.z = side * 0.7;
+
+            antler.add(main, branch);
+
+            antler.position.set(
+                side * 0.2,
+                1.75,
+                0.78
+            );
+
+            animal.add(antler);
+        }
+    }
+
+    animal.scale.setScalar(scale);
+
+    animal.traverse(object => {
+        if (object.isMesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+        }
+    });
+
+    animal.userData.legs = legs;
+
+    return animal;
+}
+
+
+// Comprueba que una posición no esté dentro del lago
+// ni demasiado cerca del río.
+function isWaterPosition(x, z) {
+
+    const riverDistance = Math.abs(
+        z + 15 + Math.sin(x * 0.08) * 4
+    );
+
+    if (riverDistance < 5) return true;
+
+    const lakeDistance =
+        Math.pow((x - 35) / 13.5, 2) +
+        Math.pow((z - 29) / 8, 2);
+
+    if (lakeDistance < 1.2) return true;
+
+    return false;
+}
+
+
+// Encuentra una posición válida para un animal.
+function getAnimalSpawnPosition() {
+
+    for (let attempt = 0; attempt < 80; attempt++) {
+
+        const x = (Math.random() - 0.5) * 92;
+        const z = (Math.random() - 0.5) * 92;
+
+        const campDistance = Math.sqrt(x * x + z * z);
+
+        if (campDistance < 13) continue;
+        if (isWaterPosition(x, z)) continue;
+
+        return { x, z };
+    }
+
+    return { x: 20, z: 20 };
+}
+
+
+// Crear una especie y colocarla en el mundo.
+function spawnAnimal(species) {
+
+    const animal = createAnimalModel(species);
+    const position = getAnimalSpawnPosition();
+
+    animal.position.set(
+        position.x,
+        terrainHeight(position.x, position.z),
+        position.z
+    );
+
+    let speed = 1;
+
+    if (species === "deer") speed = 1.5;
+    if (species === "rabbit") speed = 2.1;
+    if (species === "boar") speed = 0.9;
+
+    animal.userData = {
+        ...animal.userData,
+        species,
+        targetX: position.x,
+        targetZ: position.z,
+        speed,
+        phase: Math.random() * Math.PI * 2,
+        wait: Math.random() * 3
+    };
+
+    scene.add(animal);
+    wildAnimals.push(animal);
+}
+
+
+// Crear la población inicial de fauna.
+function createWildlife() {
+
+    if (wildAnimals.length > 0) return;
+
+    const speciesCounts = {
+        deer: 5,
+        rabbit: 6,
+        boar: 3
+    };
+
+    Object.entries(speciesCounts).forEach(
+        ([species, count]) => {
+
+            for (let i = 0; i < count; i++) {
+                spawnAnimal(species);
+            }
+
+        }
+    );
+
+    console.log(
+        "CITY RUSH: fauna paleolítica creada.",
+        wildAnimals.length,
+        "animales."
+    );
+}
+
+
+// Elegir un nuevo destino.
+function chooseAnimalDestination(animal) {
+
+    const data = animal.userData;
+
+    for (let attempt = 0; attempt < 30; attempt++) {
+
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 4 + Math.random() * 12;
+
+        const x =
+            animal.position.x + Math.cos(angle) * distance;
+
+        const z =
+            animal.position.z + Math.sin(angle) * distance;
+
+        if (Math.abs(x) > 48 || Math.abs(z) > 48) continue;
+        if (isWaterPosition(x, z)) continue;
+
+        // Evitar que los animales se acerquen demasiado al campamento.
+        if (Math.sqrt(x * x + z * z) < 11) continue;
+
+        data.targetX = x;
+        data.targetZ = z;
+       
+        return;
+    }
+
+    data.wait = 2;
+}
+
+
+// Actualizar el comportamiento de los animales.
+function updateWildlife(delta, time) {
+
+    wildAnimals.forEach(animal => {
+
+        const data = animal.userData;
+
+        if (data.wait > 0) {
+
+            data.wait -= delta;
+
+        } else {
+
+            const dx = data.targetX - animal.position.x;
+            const dz = data.targetZ - animal.position.z;
+
+            const distance = Math.sqrt(dx * dx + dz * dz);
+
+            if (distance < 0.5) {
+
+                data.wait = 1 + Math.random() * 3;
+                chooseAnimalDestination(animal);
+
+            } else {
+
+                const movement = Math.min(
+                    data.speed * delta,
+                    distance
+                );
+
+                animal.position.x +=
+                    (dx / distance) * movement;
+
+                animal.position.z +=
+                    (dz / distance) * movement;
+
+                animal.rotation.y = Math.atan2(dx, dz);
+            }
+        }
+
+        animal.position.y = terrainHeight(
+            animal.position.x,
+            animal.position.z
+        );
+
+        const walking = data.wait > 0
+            ? 0
+            : Math.sin(time * 0.008 + data.phase) * 0.35;
+
+        data.legs.forEach((leg, index) => {
+
+            leg.rotation.x =
+                walking * (index % 2 === 0 ? 1 : -1);
+
+        });
+
+    });
+}
 
 /* =========================================
    ILUMINACIÓN
@@ -1356,6 +1780,7 @@ const delta = lastAnimationTime
 lastAnimationTime = time;
 
 updateVillagers(delta, time);
+updateWildlife(delta, time);
     if (fire && fireLight) {
         fire.scale.y = 1 + Math.sin(time * 0.008) * 0.08;
         fireLight.intensity = 2.7 + Math.sin(time * 0.01) * 0.35;
@@ -1412,12 +1837,13 @@ function initCityWorld() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
 
-    createLighting();
-    createTerrain();
-    createWater();
-    createForests();
-    createRocks();
-    createCamp();
+   createLighting();
+   createTerrain();
+   createWater();
+   createForests();
+   createRocks();
+   createWildlife();
+   createCamp();
 
     placementMarker = createMarker();
 
