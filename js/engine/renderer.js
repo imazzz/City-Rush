@@ -248,9 +248,30 @@ function createForests() {
         const x = (Math.random() - 0.5) * 105;
         const z = (Math.random() - 0.5) * 105;
 
+                // Mantener despejada la zona central del campamento.
         if (Math.sqrt(x * x + z * z) < 14) continue;
-        if (Math.abs(z + 15 + Math.sin(x * 0.08) * 4) < 5) continue;
-        if (x > 20 && z > 15) continue;
+
+        // Evitar que los árboles invadan el río.
+        let nearRiver = false;
+
+        for (const point of riverSamples) {
+            const dx = x - point.x;
+            const dz = z - point.z;
+
+            if (dx * dx + dz * dz < 4.8 * 4.8) {
+                nearRiver = true;
+                break;
+            }
+        }
+
+        if (nearRiver) continue;
+
+        // Evitar el lago y dejar espacio para las copas.
+        const lakeDistance =
+            Math.pow((x - 35) / 16.5, 2) +
+            Math.pow((z - 29) / 11, 2);
+
+        if (lakeDistance < 1) continue;
 
         const height = terrainHeight(x, z);
         const scale = 0.75 + Math.random() * 0.65;
