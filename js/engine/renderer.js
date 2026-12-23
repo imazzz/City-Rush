@@ -36,6 +36,7 @@ const waterObjects = [];
 const villagers = [];
 let lastAnimationTime = 0;
 const wildAnimals = [];
+const wildlifeGroups = [];
 const materials = {
     grass: new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -834,13 +835,18 @@ function createAnimalModel(species) {
     });
 
     animal.userData.legs = legs;
+animal.userData.head = head;
 
-    return animal;
+return animal;
 }
 
 
-// Comprueba que una posición no esté dentro del lago
-// ni demasiado cerca del río.
+
+/* =========================================
+   ECOSISTEMA Y COMPORTAMIENTO ANIMAL
+========================================= */
+
+// Evitar que los animales aparezcan en el agua.
 function isWaterPosition(x, z) {
 
     const riverDistance = Math.abs(
@@ -853,184 +859,268 @@ function isWaterPosition(x, z) {
         Math.pow((x - 35) / 13.5, 2) +
         Math.pow((z - 29) / 8, 2);
 
-    if (lakeDistance < 1.2) return true;
-
-    return false;
+    return lakeDistance < 1.2;
 }
 
 
-// Encuentra una posición válida para un animal.
+// Buscar una posición válida.
 function getAnimalSpawnPosition() {
 
-    for (let attempt = 0; attempt < 80; attempt++) {
+    for (let attempt = 0; attempt < 100; attempt++) {
 
         const x = (Math.random() - 0.5) * 92;
         const z = (Math.random() - 0.5) * 92;
 
-        const campDistance = Math.sqrt(x * x + z * z);
-
-        if (campDistance < 13) continue;
+        if (Math.sqrt(x * x + z * z) < 14) continue;
         if (isWaterPosition(x, z)) continue;
 
         return { x, z };
     }
 
-    return { x: 20, z: 20 };
+    return { x: -30, z: 30 };
 }
 
 
-// Crear una especie y colocarla en el mundo.
-function spawnAnimal(species) {
+// Crear un grupo de animales de la misma especie.
+function createAnimalGroup(species, count, id) {
 
-    const animal = createAnimalModel(species);
-    const position = getAnimalSpawnPosition();
+    const center = getAnimalSpawnPosition();
 
-    animal.position.set(
-        position.x,
-        terrainHeight(position.x, position.z),
-        position.z
-    );
-
-    let speed = 1;
-
-    if (species === "deer") speed = 1.5;
-    if (species === "rabbit") speed = 2.1;
-    if (species === "boar") speed = 0.9;
-
-    animal.userData = {
-        ...animal.userData,
+    const group = {
+        id,
         species,
-        targetX: position.x,
-        targetZ: position.z,
-        speed,
-        phase: Math.random() * Math.PI * 2,
-        wait: Math.random() * 3
+        members: [],
+        centerX: center.x,
+        centerZ: center.z,
+        targetX: center.x,
+        targetZ: center.z,
+        state: "resting",
+        timer: 1 + Math.random() * 3,
+        speed:
+            species === "deer" ? 1.5 :
+            species === "rabbit" ? 2.1 : 0.9
     };
 
-    scene.add(animal);
-    wildAnimals.push(animal);
+    for (let i = 0; i < count; i++) {
+
+        const animal = createAnimalModel(species);
+
+        const angle = i * 2.4;
+        const radius = i === 0 ? 0 : 1 + Math.random();
+
+        const offset = {
+            x: Math.cos(angle) * radius,
+            z: Math.sin(angle) * radius
+        };
+
+        animal.position.set(
+            center.x + offset.x,
+            terrainHeight(center.x + offset.x, center.z + offset.z),
+            center.z + offset.z
+        );
+
+        animal.userData = {
+            ...animal.userData,
+            species,
+            group,
+            offset,
+            phase: Math.random() * Math.PI * 2
+        };
+
+        group.members.push(animal);
+        wildAnimals.push(animal);
+
+        scene.add(animal);
+    }
+
+    wildlifeGroups.push(group);
 }
 
 
-// Crear la población inicial de fauna.
+// Crear la fauna inicial.
 function createWildlife() {
 
     if (wildAnimals.length > 0) return;
 
-    const speciesCounts = {
-        deer: 5,
-        rabbit: 6,
-        boar: 3
-    };
+    // Una manada de ciervos.
+    createAnimalGroup("deer", 5, "manada-ciervos");
 
-    Object.entries(speciesCounts).forEach(
-        ([species, count]) => {
+    // Tres pequeños grupos de conejos.
+    createAnimalGroup("rabbit", 2, "conejos-1");
+    createAnimalGroup("rabbit", 2, "conejos-2");
+    createAnimalGroup("rabbit", 2, "conejos-3");
 
-            for (let i = 0; i < count; i++) {
-                spawnAnimal(species);
-            }
-
-        }
-    );
+    // Un grupo de jabalíes.
+    createAnimalGroup("boar", 3, "grupo-jabalies");
 
     console.log(
-        "CITY RUSH: fauna paleolítica creada.",
+        "CITY RUSH: ecosistema inicializado.",
+        wildlifeGroups.length,
+        "grupos y",
         wildAnimals.length,
         "animales."
     );
 }
 
 
-// Elegir un nuevo destino.
-function chooseAnimalDestination(animal) {
+// Elegir un nuevo destino para el grupo.
+function chooseWildlifeDestination(group) {
 
-    const data = animal.userData;
-
-    for (let attempt = 0; attempt < 30; attempt++) {
+    for (let attempt = 0; attempt < 60; attempt++) {
 
         const angle = Math.random() * Math.PI * 2;
-        const distance = 4 + Math.random() * 12;
+        const distance = 7 + Math.random() * 14;
 
         const x =
-            animal.position.x + Math.cos(angle) * distance;
+            group.centerX + Math.cos(angle) * distance;
 
         const z =
-            animal.position.z + Math.sin(angle) * distance;
+            group.centerZ + Math.sin(angle) * distance;
 
-        if (Math.abs(x) > 48 || Math.abs(z) > 48) continue;
+        if (Math.abs(x) > 46 || Math.abs(z) > 46) continue;
+
         if (isWaterPosition(x, z)) continue;
 
-        // Evitar que los animales se acerquen demasiado al campamento.
-        if (Math.sqrt(x * x + z * z) < 11) continue;
+        if (Math.sqrt(x * x + z * z) < 14) continue;
 
-        data.targetX = x;
-        data.targetZ = z;
-       
+        group.targetX = x;
+        group.targetZ = z;
+        group.state = "walking";
+        group.timer = 0;
+
         return;
     }
 
-    data.wait = 2;
+    group.state = "resting";
+    group.timer = 3;
 }
 
 
-// Actualizar el comportamiento de los animales.
+// Actualizar el ecosistema.
 function updateWildlife(delta, time) {
 
-    wildAnimals.forEach(animal => {
+    wildlifeGroups.forEach(group => {
 
-        const data = animal.userData;
+        const dx = group.targetX - group.centerX;
+        const dz = group.targetZ - group.centerZ;
 
-        if (data.wait > 0) {
+        const distance = Math.sqrt(dx * dx + dz * dz);
 
-            data.wait -= delta;
+        // Desplazamiento de todo el grupo.
+        if (group.state === "walking") {
 
-        } else {
+            if (distance < 0.7) {
 
-            const dx = data.targetX - animal.position.x;
-            const dz = data.targetZ - animal.position.z;
-
-            const distance = Math.sqrt(dx * dx + dz * dz);
-
-            if (distance < 0.5) {
-
-                data.wait = 1 + Math.random() * 3;
-                chooseAnimalDestination(animal);
+                // Al llegar, los animales buscan alimento
+                // o descansan durante un tiempo.
+                if (Math.random() < 0.7) {
+                    group.state = "foraging";
+                    group.timer = 4 + Math.random() * 5;
+                } else {
+                    group.state = "resting";
+                    group.timer = 2 + Math.random() * 4;
+                }
 
             } else {
 
                 const movement = Math.min(
-                    data.speed * delta,
+                    group.speed * delta,
                     distance
                 );
 
-                animal.position.x +=
+                group.centerX +=
                     (dx / distance) * movement;
 
-                animal.position.z +=
+                group.centerZ +=
                     (dz / distance) * movement;
+            }
 
-                animal.rotation.y = Math.atan2(dx, dz);
+        } else {
+
+            group.timer -= delta;
+
+            if (group.timer <= 0) {
+                chooseWildlifeDestination(group);
             }
         }
 
-        animal.position.y = terrainHeight(
-            animal.position.x,
-            animal.position.z
-        );
+        // Orientación general del grupo.
+        const heading = Math.atan2(dx, dz);
 
-        const walking = data.wait > 0
-            ? 0
-            : Math.sin(time * 0.008 + data.phase) * 0.35;
+        // Animación individual de cada animal.
+        group.members.forEach(animal => {
 
-        data.legs.forEach((leg, index) => {
+            const data = animal.userData;
+            const offset = data.offset;
 
-            leg.rotation.x =
-                walking * (index % 2 === 0 ? 1 : -1);
+            // Mantener una formación sencilla.
+            const offsetX =
+                offset.x * Math.cos(heading) +
+                offset.z * Math.sin(heading);
+
+            const offsetZ =
+                -offset.x * Math.sin(heading) +
+                offset.z * Math.cos(heading);
+
+            const desiredX = group.centerX + offsetX;
+            const desiredZ = group.centerZ + offsetZ;
+
+            const followSpeed = Math.min(
+                1,
+                delta * 3
+            );
+
+            animal.position.x +=
+                (desiredX - animal.position.x) * followSpeed;
+
+            animal.position.z +=
+                (desiredZ - animal.position.z) * followSpeed;
+
+            animal.position.y = terrainHeight(
+                animal.position.x,
+                animal.position.z
+            );
+
+            animal.rotation.y = heading;
+
+            // Movimiento de las patas.
+            let walking = 0;
+
+            if (group.state === "walking") {
+                walking =
+                    Math.sin(time * 0.008 + data.phase) * 0.35;
+            }
+
+            data.legs.forEach((leg, index) => {
+
+                leg.rotation.x =
+                    walking * (index % 2 === 0 ? 1 : -1);
+
+            });
+
+            // Los animales bajan la cabeza al alimentarse.
+            if (data.head) {
+
+                if (group.state === "foraging") {
+
+                    data.head.rotation.x =
+                        0.25 + Math.sin(time * 0.003 + data.phase) * 0.08;
+
+                } else if (group.state === "resting") {
+
+                    data.head.rotation.x = 0.12;
+
+                } else {
+
+                    data.head.rotation.x = 0;
+                }
+            }
 
         });
 
     });
 }
+
 
 /* =========================================
    ILUMINACIÓN
