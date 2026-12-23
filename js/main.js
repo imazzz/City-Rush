@@ -142,20 +142,32 @@ function createCity() {
    ABRIR LA CIUDAD
 ========================================= */
 
+
 function openCity() {
 
     if (!currentCity) return;
+
+    if (!Array.isArray(currentCity.buildings)) {
+        currentCity.buildings = [];
+    }
+
+    if (!currentCity.mapDimension) {
+        currentCity.mapDimension = 60;
+    }
 
     document.getElementById("display-city-name").textContent =
         currentCity.name;
 
     updateCityStats();
 
-    generateStarterGrid();
-
     showScreen("game-screen");
 
+    requestAnimationFrame(() => {
+        initCityWorld();
+    });
+
 }
+
 
 
 function updateCityStats() {
