@@ -537,3 +537,8 @@ window.refreshCitySave = function() {
     saveGame(false);
     updateResourceDisplay();
 };
+window.updatePopulationDisplay = function() {
+    if (!currentCity) return;
+
+    window.PopulationSystem?.updateDisplay(currentCity);
+};
