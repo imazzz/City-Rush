@@ -302,6 +302,12 @@
             onclick="selectBuildTool('gathering')">
         🪵 <span>Zona de trabajo</span>
     </button>
+<div class="build-category-title">SOCIEDAD</div>
+
+<button class="build-button"
+        onclick="togglePopulationPanel()">
+    👥 <span>Habitantes</span>
+</button>
 <div class="build-category-title">RECOLECTAR RECURSOS</div>
 
 <button class="build-button resource-button"
@@ -342,7 +348,32 @@
                         📅 Día 1 · Primavera
                     </div>
                 </div>
+<section id="population-panel"
+         class="population-panel"
+         hidden>
 
+    <header class="population-panel-header">
+
+        <div>
+            <span class="section-tag">YOUR COMMUNITY</span>
+            <h3>Habitantes del asentamiento</h3>
+        </div>
+
+        <button onclick="togglePopulationPanel()">
+            ✕
+        </button>
+
+    </header>
+
+    <p class="population-description">
+        Cada persona forma parte de la historia de tu civilización.
+    </p>
+
+    <div id="population-panel-list"
+         class="population-panel-list">
+    </div>
+
+</section>
                 <div class="city-world">
 
                     <div class="world-label">
