@@ -33,6 +33,9 @@ let WORLD_SIZE = 132;
 
 const objects = [];
 const treeMeshes = [];
+const windVegetation = [];
+const windMeshes = [];
+const windDummy = new THREE.Object3D();
 const waterObjects = [];
 const villagers = [];
 let lastAnimationTime = 0;
@@ -56,6 +59,48 @@ const materials = {
         metalness: 0.05,
         transparent: true,
         opacity: 0.88
+    })
+};
+const naturalMaterials = {
+
+    grassDark: new THREE.MeshStandardMaterial({
+        color: 0x426b35,
+        roughness: 1
+    }),
+
+    grassLight: new THREE.MeshStandardMaterial({
+        color: 0x83a94e,
+        roughness: 1
+    }),
+
+    shrub: new THREE.MeshStandardMaterial({
+        color: 0x315d32,
+        roughness: 1
+    }),
+
+    shrubLight: new THREE.MeshStandardMaterial({
+        color: 0x527b3d,
+        roughness: 1
+    }),
+
+    flowerYellow: new THREE.MeshStandardMaterial({
+        color: 0xe9c64b,
+        roughness: 0.9
+    }),
+
+    flowerWhite: new THREE.MeshStandardMaterial({
+        color: 0xe9e5d1,
+        roughness: 0.9
+    }),
+
+    flowerPurple: new THREE.MeshStandardMaterial({
+        color: 0x9272b8,
+        roughness: 0.9
+    }),
+
+    stem: new THREE.MeshStandardMaterial({
+        color: 0x416c35,
+        roughness: 1
     })
 };
 
@@ -355,6 +400,380 @@ function createForests() {
 
     scene.add(trunks, crowns);
     treeMeshes.push(trunks, crowns);
+}
+/* =========================================
+   VEGETACIÓN NATURAL Y VIENTO
+========================================= */
+
+function addWindInstance(
+    mesh,
+    index,
+    x,
+    y,
+    z,
+    scale,
+    rotation,
+    phase,
+    strength
+) {
+
+    windVegetation.push({
+        mesh,
+        index,
+        x,
+        y,
+        z,
+        scale,
+        rotation,
+        phase,
+        strength
+    });
+
+    windDummy.position.set(x, y, z);
+    windDummy.rotation.set(0, rotation, 0);
+    windDummy.scale.setScalar(scale);
+    windDummy.updateMatrix();
+
+    mesh.setMatrixAt(index, windDummy.matrix);
+}
+
+
+// Buscar lugares adecuados para la vegetación.
+function getNaturalPosition() {
+
+    for (let attempt = 0; attempt < 120; attempt++) {
+
+        const x = (Math.random() - 0.5) * WORLD_SIZE * 0.88;
+        const z = (Math.random() - 0.5) * WORLD_SIZE * 0.88;
+
+        if (Math.sqrt(x * x + z * z) < 11) continue;
+        if (isWaterPosition(x, z)) continue;
+        if (terrainHeight(x, z) > 10) continue;
+
+        return {
+            x,
+            z,
+            y: terrainHeight(x, z)
+        };
+    }
+
+    return null;
+}
+
+
+// Crear hierba, arbustos y flores.
+function createNaturalVegetation() {
+
+    const mapFactor = Math.pow(WORLD_LIMIT / 60, 2);
+
+    const grassCount = Math.round(
+        Math.min(360, 170 * mapFactor)
+    );
+
+    const shrubCount = Math.round(
+        Math.min(90, 45 * mapFactor)
+    );
+
+    const flowerCount = Math.round(
+        Math.min(120, 65 * mapFactor)
+    );
+
+    const grassGeometry = new THREE.ConeGeometry(
+        0.11, 0.85, 4
+    );
+
+    const shrubGeometry = new THREE.IcosahedronGeometry(
+        0.55, 1
+    );
+
+    const stemGeometry = new THREE.CylinderGeometry(
+        0.025, 0.035, 0.55, 5
+    );
+
+    const flowerGeometry = new THREE.SphereGeometry(
+        0.13, 7, 5
+    );
+
+
+    // Mallas de hierba.
+    const grassDark = new THREE.InstancedMesh(
+        grassGeometry,
+        naturalMaterials.grassDark,
+        grassCount * 2
+    );
+
+    const grassLight = new THREE.InstancedMesh(
+        grassGeometry,
+        naturalMaterials.grassLight,
+        grassCount
+    );
+
+
+    // Mallas de arbustos.
+    const shrubs = new THREE.InstancedMesh(
+        shrubGeometry,
+        naturalMaterials.shrub,
+        shrubCount * 2
+    );
+
+    const shrubsLight = new THREE.InstancedMesh(
+        shrubGeometry,
+        naturalMaterials.shrubLight,
+        shrubCount
+    );
+
+
+    // Flores.
+    const stems = new THREE.InstancedMesh(
+        stemGeometry,
+        naturalMaterials.stem,
+        flowerCount
+    );
+
+    const yellowFlowers = new THREE.InstancedMesh(
+        flowerGeometry,
+        naturalMaterials.flowerYellow,
+        flowerCount
+    );
+
+    const whiteFlowers = new THREE.InstancedMesh(
+        flowerGeometry,
+        naturalMaterials.flowerWhite,
+        flowerCount
+    );
+
+    const purpleFlowers = new THREE.InstancedMesh(
+        flowerGeometry,
+        naturalMaterials.flowerPurple,
+        flowerCount
+    );
+
+
+    let darkGrassIndex = 0;
+    let lightGrassIndex = 0;
+
+    let shrubIndex = 0;
+    let shrubLightIndex = 0;
+
+    let flowerIndex = 0;
+
+
+    // =====================================
+    // HIERBA
+    // =====================================
+
+    for (let i = 0; i < grassCount; i++) {
+
+        const position = getNaturalPosition();
+
+        if (!position) continue;
+
+        for (let blade = 0; blade < 3; blade++) {
+
+            const x = position.x +
+                (Math.random() - 0.5) * 1.1;
+
+            const z = position.z +
+                (Math.random() - 0.5) * 1.1;
+
+            const scale = 0.55 + Math.random() * 0.8;
+
+            const useLight = Math.random() > 0.65;
+
+            const mesh = useLight ? grassLight : grassDark;
+
+            const index = useLight
+                ? lightGrassIndex++
+                : darkGrassIndex++;
+
+            addWindInstance(
+                mesh,
+                index,
+                x,
+                position.y + 0.35 * scale,
+                z,
+                scale,
+                Math.random() * Math.PI * 2,
+                Math.random() * Math.PI * 2,
+                0.10 + Math.random() * 0.12
+            );
+        }
+    }
+
+
+    // =====================================
+    // ARBUSTOS
+    // =====================================
+
+    for (let i = 0; i < shrubCount; i++) {
+
+        const position = getNaturalPosition();
+
+        if (!position) continue;
+
+        for (let part = 0; part < 3; part++) {
+
+            const useLight = Math.random() > 0.6;
+
+            const mesh = useLight
+                ? shrubsLight
+                : shrubs;
+
+            const index = useLight
+                ? shrubLightIndex++
+                : shrubIndex++;
+
+            const scale = 0.65 + Math.random() * 0.8;
+
+            addWindInstance(
+                mesh,
+                index,
+                position.x + (Math.random() - 0.5) * 0.9,
+                position.y + 0.35 + Math.random() * 0.35,
+                position.z + (Math.random() - 0.5) * 0.9,
+                scale,
+                Math.random() * Math.PI * 2,
+                Math.random() * Math.PI * 2,
+                0.025
+            );
+        }
+    }
+
+
+    // =====================================
+    // FLORES SILVESTRES
+    // =====================================
+
+    for (let i = 0; i < flowerCount; i++) {
+
+        const position = getNaturalPosition();
+
+        if (!position) continue;
+
+        const x = position.x;
+        const z = position.z;
+
+        const flowerY = position.y + 0.55;
+
+        addWindInstance(
+            stems,
+            flowerIndex,
+            x,
+            position.y + 0.27,
+            z,
+            1,
+            0,
+            Math.random() * Math.PI * 2,
+            0.08
+        );
+
+        const choice = Math.random();
+
+        const flowerMesh =
+            choice < 0.33 ? yellowFlowers :
+            choice < 0.66 ? whiteFlowers :
+            purpleFlowers;
+
+        const flowerIndexForColor = flowerMesh.count === undefined
+            ? flowerIndex
+            : flowerIndex;
+
+        const flowerScale = 0.65 + Math.random() * 0.6;
+
+        addWindInstance(
+            flowerMesh,
+            flowerIndexForColor,
+            x,
+            flowerY,
+            z,
+            flowerScale,
+            0,
+            Math.random() * Math.PI * 2,
+            0.12
+        );
+
+        flowerIndex++;
+    }
+
+
+    // Ajustar las cantidades reales.
+    grassDark.count = darkGrassIndex;
+    grassLight.count = lightGrassIndex;
+
+    shrubs.count = shrubIndex;
+    shrubsLight.count = shrubLightIndex;
+
+    stems.count = flowerIndex;
+
+    // Los índices de flores se gestionan por separado
+    // para cada color.
+    yellowFlowers.count = yellowFlowers.count;
+    whiteFlowers.count = whiteFlowers.count;
+    purpleFlowers.count = purpleFlowers.count;
+
+
+    const meshes = [
+        grassDark,
+        grassLight,
+        shrubs,
+        shrubsLight,
+        stems,
+        yellowFlowers,
+        whiteFlowers,
+        purpleFlowers
+    ];
+
+    meshes.forEach(mesh => {
+
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        mesh.instanceMatrix.needsUpdate = true;
+
+        scene.add(mesh);
+        windMeshes.push(mesh);
+    });
+
+    console.log(
+        "CITY RUSH: vegetación natural preparada."
+    );
+}
+
+
+// Movimiento suave provocado por el viento.
+function updateWindVegetation(time) {
+
+    windVegetation.forEach(plant => {
+
+        const movement = Math.sin(
+            time * 0.0015 + plant.phase
+        ) * plant.strength;
+
+        windDummy.position.set(
+            plant.x,
+            plant.y,
+            plant.z
+        );
+
+        windDummy.rotation.set(
+            movement,
+            plant.rotation,
+            movement * 0.65
+        );
+
+        windDummy.scale.setScalar(plant.scale);
+
+        windDummy.updateMatrix();
+
+        plant.mesh.setMatrixAt(
+            plant.index,
+            windDummy.matrix
+        );
+    });
+
+    windMeshes.forEach(mesh => {
+        mesh.instanceMatrix.needsUpdate = true;
+    });
 }
 
 /* =========================================
@@ -2489,6 +2908,7 @@ lastAnimationTime = time;
 
 updateVillagers(delta, time);
 updateWildlife(delta, time);
+updateWindVegetation(time);
     if (fire && fireLight) {
         fire.scale.y = 1 + Math.sin(time * 0.008) * 0.08;
         fireLight.intensity = 2.7 + Math.sin(time * 0.01) * 0.35;
@@ -2555,10 +2975,11 @@ WORLD_SIZE = WORLD_LIMIT * 2;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
 
-   createLighting();
+createLighting();
 createTerrain();
 createWater();
 createForests();
+createNaturalVegetation();
 createFoodPatches();
 createRocks();
 createWildlife();
