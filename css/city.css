@@ -339,6 +339,81 @@
 
     .city-grid {
         transform: rotateX(55deg) rotateZ(45deg) scale(0.75);
+
+        
+/* =====================================
+   CITY RUSH - MUNDO ISOMÉTRICO
+===================================== */
+
+.city-world {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 50% 40%, #4c8066 0%, #294e45 55%, #172e35 100%);
+}
+
+.city-world::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.25;
+    background-image:
+        radial-gradient(#d5f3ce 0.7px, transparent 0.7px);
+    background-size: 24px 24px;
+}
+
+#city-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 400px;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.world-hint {
+    z-index: 3;
+    padding: 10px 14px;
+    border-radius: 9px;
+    background: #102d2ccc;
+    pointer-events: none;
+}
+
+.world-label {
+    pointer-events: none;
+}
+
+.build-button.active {
+    border-color: #63e6be;
+    background: #63e6be20;
+    box-shadow: inset 3px 0 #63e6be;
+}
+
+.game-sidebar {
+    overflow-y: auto;
+}
+
+.game-sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.game-sidebar::-webkit-scrollbar-thumb {
+    background: #456078;
+    border-radius: 5px;
+}
+
+#city-canvas:active {
+    cursor: grabbing;
+}
+
+@media (max-width: 850px) {
+    #city-canvas {
+        min-height: 400px;
+    }
+}
+
     }
 }
 
