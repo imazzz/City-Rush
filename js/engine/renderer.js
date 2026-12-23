@@ -37,6 +37,7 @@ const villagers = [];
 let lastAnimationTime = 0;
 const wildAnimals = [];
 const wildlifeGroups = [];
+const foodPatches = [];
 const materials = {
     grass: new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -100,7 +101,18 @@ function terrainHeight(x, z) {
         Math.sin((x + z) * 0.045) * 1.5 +
         Math.cos((x - z) * 0.06) * 0.8;
 
-    return hills * Math.min(distance / 18, 1);
+    // Depresión natural para formar el lago.
+    const lakeDistance = Math.sqrt(
+        Math.pow((x - 35) / 18, 2) +
+        Math.pow((z - 29) / 12, 2)
+    );
+
+    const t = Math.min(lakeDistance, 1);
+    const smooth = t * t * (3 - 2 * t);
+
+    const lakeBasin = 1.65 * (1 - smooth);
+
+    return hills * Math.min(distance / 18, 1) - lakeBasin;
 }
 
 function createTerrain() {
@@ -121,7 +133,7 @@ function createTerrain() {
         positions.setY(i, height);
 
         const variation =
-            Math.sin(x * 0.4) * Math.cos(z * 0.35);
+            Math.sin(x * 0.4) * (z * 0.35);
 
         let color;
 
@@ -842,11 +854,12 @@ return animal;
 
 
 
+
 /* =========================================
    ECOSISTEMA Y COMPORTAMIENTO ANIMAL
 ========================================= */
 
-// Evitar que los animales aparezcan en el agua.
+// Evitar que los animales aparezcan dentro del agua.
 function isWaterPosition(x, z) {
 
     const riverDistance = Math.abs(
@@ -863,7 +876,7 @@ function isWaterPosition(x, z) {
 }
 
 
-// Buscar una posición válida.
+// Buscar una posición válida para la fauna.
 function getAnimalSpawnPosition() {
 
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -881,6 +894,257 @@ function getAnimalSpawnPosition() {
 }
 
 
+/* =========================================
+   VEGETACIÓN Y ALIMENTO
+========================================= */
+
+const foodMaterials = {
+    grass: new THREE.MeshStandardMaterial({
+        color: 0x729d4c,
+        roughness: 1
+    }),
+
+    leaves: new THREE.MeshStandardMaterial({
+        color: 0x426b35,
+        roughness: 1
+    }),
+
+    roots: new THREE.MeshStandardMaterial({
+        color: 0x92734c,
+        roughness: 1
+    })
+};
+
+
+// Crear una zona visual de alimento.
+function createFoodPatch(x, z, type) {
+
+    const patch = new THREE.Group();
+
+    const material = foodMaterials[type];
+
+    const geometry = new THREE.SphereGeometry(
+        0.45,
+        6,
+        5
+    );
+
+    for (let i = 0; i < 5; i++) {
+
+        const plant = new THREE.Mesh(
+            geometry,
+            material
+        );
+
+        plant.position.set(
+            (Math.random() - 0.5) * 1.8,
+            0.25 + Math.random() * 0.15,
+            (Math.random() - 0.5) * 1.8
+        );
+
+        plant.scale.set(
+            0.8 + Math.random() * 0.5,
+            0.45 + Math.random() * 0.5,
+            0.8 + Math.random() * 0.5
+        );
+
+        patch.add(plant);
+    }
+
+    patch.position.set(
+        x,
+        terrainHeight(x, z),
+        z
+    );
+
+    scene.add(patch);
+
+    const foodPatch = {
+        x,
+        z,
+        type,
+        amount: 25 + Math.random() * 15,
+        maxAmount: 40,
+        mesh: patch
+    };
+
+    foodPatches.push(foodPatch);
+
+    return foodPatch;
+}
+
+
+// Distribuir alimento por el valle.
+function createFoodPatches() {
+
+    if (foodPatches.length > 0) return;
+
+    const types = [
+        "grass",
+        "grass",
+        "leaves",
+        "roots"
+    ];
+
+    let created = 0;
+    let attempts = 0;
+
+    while (created < 28 && attempts < 300) {
+
+        attempts++;
+
+        const x = (Math.random() - 0.5) * 92;
+        const z = (Math.random() - 0.5) * 92;
+
+        if (Math.sqrt(x * x + z * z) < 17) continue;
+        if (isWaterPosition(x, z)) continue;
+
+        const type = types[
+            Math.floor(Math.random() * types.length)
+        ];
+
+        createFoodPatch(x, z, type);
+
+        created++;
+    }
+
+    console.log(
+        "CITY RUSH: zonas de alimento creadas:",
+        foodPatches.length
+    );
+}
+
+
+// Preferencias alimenticias de cada especie.
+function getAnimalDiet(species) {
+
+    if (species === "deer") {
+        return ["grass", "leaves"];
+    }
+
+    if (species === "rabbit") {
+        return ["grass"];
+    }
+
+    if (species === "boar") {
+        return ["roots", "leaves"];
+    }
+
+    return ["grass"];
+}
+
+
+// Buscar la zona de alimento más cercana.
+function findNearestFoodPatch(group) {
+
+    const diet = getAnimalDiet(group.species);
+
+    let nearest = null;
+    let nearestDistance = Infinity;
+
+    foodPatches.forEach(patch => {
+
+        if (patch.amount < 3) return;
+        if (!diet.includes(patch.type)) return;
+
+        const dx = patch.x - group.centerX;
+        const dz = patch.z - group.centerZ;
+
+        const distance = Math.sqrt(
+            dx * dx + dz * dz
+        );
+
+        if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = patch;
+        }
+    });
+
+    return nearest;
+}
+
+
+// Regeneración lenta de la vegetación.
+function regenerateFood(delta) {
+
+    foodPatches.forEach(patch => {
+
+        patch.amount = Math.min(
+            patch.maxAmount,
+            patch.amount + delta * 0.18
+        );
+
+        patch.mesh.visible = patch.amount > 1;
+    });
+}
+
+
+/* =========================================
+   AGUA Y PUNTOS PARA BEBER
+========================================= */
+
+// Buscar una orilla cercana del río o del lago.
+function findNearestWaterPoint(x, z) {
+
+    let nearest = null;
+    let nearestDistance = Infinity;
+
+    // Orillas del río.
+    for (let riverX = -55; riverX <= 55; riverX += 2) {
+
+        const riverZ =
+            -15 - Math.sin(riverX * 0.08) * 4;
+
+        for (const side of [-1, 1]) {
+
+            const candidate = {
+                x: riverX,
+                z: riverZ + side * 5.6
+            };
+
+            const dx = candidate.x - x;
+            const dz = candidate.z - z;
+
+            const distance = Math.sqrt(
+                dx * dx + dz * dz
+            );
+
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = candidate;
+            }
+        }
+    }
+
+    // Orilla del lago.
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.2) {
+
+        const candidate = {
+            x: 35 + Math.cos(angle) * 15.5,
+            z: 29 + Math.sin(angle) * 9.5
+        };
+
+        const dx = candidate.x - x;
+        const dz = candidate.z - z;
+
+        const distance = Math.sqrt(
+            dx * dx + dz * dz
+        );
+
+        if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearest = candidate;
+        }
+    }
+
+    return nearest;
+}
+
+
+/* =========================================
+   GRUPOS DE ANIMALES
+========================================= */
+
 // Crear un grupo de animales de la misma especie.
 function createAnimalGroup(species, count, id) {
 
@@ -890,12 +1154,19 @@ function createAnimalGroup(species, count, id) {
         id,
         species,
         members: [],
+
         centerX: center.x,
         centerZ: center.z,
+
         targetX: center.x,
         targetZ: center.z,
-        state: "resting",
-        timer: 1 + Math.random() * 3,
+
+        state: "idle",
+        timer: 2 + Math.random() * 3,
+        decisionTimer: 2,
+
+        currentPatch: null,
+
         speed:
             species === "deer" ? 1.5 :
             species === "rabbit" ? 2.1 : 0.9
@@ -915,16 +1186,27 @@ function createAnimalGroup(species, count, id) {
 
         animal.position.set(
             center.x + offset.x,
-            terrainHeight(center.x + offset.x, center.z + offset.z),
+            terrainHeight(
+                center.x + offset.x,
+                center.z + offset.z
+            ),
             center.z + offset.z
         );
 
         animal.userData = {
             ...animal.userData,
+
             species,
             group,
             offset,
-            phase: Math.random() * Math.PI * 2
+
+            phase: Math.random() * Math.PI * 2,
+
+            needs: {
+                hunger: 15 + Math.random() * 25,
+                thirst: 10 + Math.random() * 25,
+                fatigue: 10 + Math.random() * 20
+            }
         };
 
         group.members.push(animal);
@@ -942,15 +1224,12 @@ function createWildlife() {
 
     if (wildAnimals.length > 0) return;
 
-    // Una manada de ciervos.
     createAnimalGroup("deer", 5, "manada-ciervos");
 
-    // Tres pequeños grupos de conejos.
     createAnimalGroup("rabbit", 2, "conejos-1");
     createAnimalGroup("rabbit", 2, "conejos-2");
     createAnimalGroup("rabbit", 2, "conejos-3");
 
-    // Un grupo de jabalíes.
     createAnimalGroup("boar", 3, "grupo-jabalies");
 
     console.log(
@@ -963,7 +1242,38 @@ function createWildlife() {
 }
 
 
-// Elegir un nuevo destino para el grupo.
+/* =========================================
+   NECESIDADES DE LOS ANIMALES
+========================================= */
+
+// Calcular las necesidades medias de un grupo.
+function getGroupNeeds(group) {
+
+    const total = {
+        hunger: 0,
+        thirst: 0,
+        fatigue: 0
+    };
+
+    group.members.forEach(animal => {
+
+        total.hunger += animal.userData.needs.hunger;
+        total.thirst += animal.userData.needs.thirst;
+        total.fatigue += animal.userData.needs.fatigue;
+
+    });
+
+    const count = Math.max(1, group.members.length);
+
+    return {
+        hunger: total.hunger / count,
+        thirst: total.thirst / count,
+        fatigue: total.fatigue / count
+    };
+}
+
+
+// Elegir un destino de paseo.
 function chooseWildlifeDestination(group) {
 
     for (let attempt = 0; attempt < 60; attempt++) {
@@ -978,15 +1288,13 @@ function chooseWildlifeDestination(group) {
             group.centerZ + Math.sin(angle) * distance;
 
         if (Math.abs(x) > 46 || Math.abs(z) > 46) continue;
-
         if (isWaterPosition(x, z)) continue;
-
         if (Math.sqrt(x * x + z * z) < 14) continue;
 
         group.targetX = x;
         group.targetZ = z;
         group.state = "walking";
-        group.timer = 0;
+        group.currentPatch = null;
 
         return;
     }
@@ -996,29 +1304,137 @@ function chooseWildlifeDestination(group) {
 }
 
 
-// Actualizar el ecosistema.
+// Dirigir un grupo hacia una zona de alimento.
+function sendGroupToFood(group, patch) {
+
+    if (!patch) return false;
+
+    group.targetX = patch.x;
+    group.targetZ = patch.z;
+
+    group.currentPatch = patch;
+    group.state = "walking_food";
+
+    return true;
+}
+
+
+// Dirigir un grupo hacia el agua.
+function sendGroupToWater(group) {
+
+    const waterPoint = findNearestWaterPoint(
+        group.centerX,
+        group.centerZ
+    );
+
+    if (!waterPoint) return false;
+
+    group.targetX = waterPoint.x;
+    group.targetZ = waterPoint.z;
+
+    group.currentPatch = null;
+    group.state = "walking_water";
+
+    return true;
+}
+
+
+// Decidir qué necesita hacer el grupo.
+function decideWildlifeActivity(group) {
+
+    const needs = getGroupNeeds(group);
+
+    // La sed tiene prioridad.
+    if (needs.thirst > 48) {
+        if (sendGroupToWater(group)) return;
+    }
+
+    // Buscar alimento.
+    if (needs.hunger > 52) {
+
+        const patch = findNearestFoodPatch(group);
+
+        if (patch) {
+            sendGroupToFood(group, patch);
+            return;
+        }
+    }
+
+    // Descansar cuando el cansancio es elevado.
+    if (needs.fatigue > 72) {
+
+        group.state = "resting";
+        group.timer = 5 + Math.random() * 5;
+
+        return;
+    }
+
+    // Si no tienen necesidades urgentes, exploran.
+    chooseWildlifeDestination(group);
+}
+
+
+/* =========================================
+   ACTUALIZACIÓN DEL ECOSISTEMA
+========================================= */
+
 function updateWildlife(delta, time) {
+
+    if (delta <= 0) return;
+
+    regenerateFood(delta);
 
     wildlifeGroups.forEach(group => {
 
-        const dx = group.targetX - group.centerX;
-        const dz = group.targetZ - group.centerZ;
+        const needs = getGroupNeeds(group);
 
-        const distance = Math.sqrt(dx * dx + dz * dz);
+        // Las necesidades aumentan poco a poco.
+        group.members.forEach(animal => {
 
-        // Desplazamiento de todo el grupo.
-        if (group.state === "walking") {
+            const animalNeeds = animal.userData.needs;
 
-            if (distance < 0.7) {
+            animalNeeds.hunger = Math.min(
+                100,
+                animalNeeds.hunger + delta * 0.55
+            );
 
-                // Al llegar, los animales buscan alimento
-                // o descansan durante un tiempo.
-                if (Math.random() < 0.7) {
-                    group.state = "foraging";
-                    group.timer = 4 + Math.random() * 5;
-                } else {
-                    group.state = "resting";
-                    group.timer = 2 + Math.random() * 4;
+            animalNeeds.thirst = Math.min(
+                100,
+                animalNeeds.thirst + delta * 0.75
+            );
+
+            if (group.state.startsWith("walking")) {
+                animalNeeds.fatigue = Math.min(
+                    100,
+                    animalNeeds.fatigue + delta * 0.35
+                );
+            }
+        });
+
+
+        // Caminar hacia un destino.
+        if (group.state.startsWith("walking")) {
+
+            const dx = group.targetX - group.centerX;
+            const dz = group.targetZ - group.centerZ;
+
+            const distance = Math.sqrt(
+                dx * dx + dz * dz
+            );
+
+            if (distance < 0.8) {
+
+                if (group.state === "walking_food") {
+                    group.state = "eating";
+                }
+
+                else if (group.state === "walking_water") {
+                    group.state = "drinking";
+                }
+
+                else {
+                    group.state = "idle";
+                    group.decisionTimer = 3;
                 }
 
             } else {
@@ -1034,26 +1450,116 @@ function updateWildlife(delta, time) {
                 group.centerZ +=
                     (dz / distance) * movement;
             }
+        }
 
-        } else {
 
-            group.timer -= delta;
+        // Comer vegetación.
+        if (group.state === "eating") {
 
-            if (group.timer <= 0) {
-                chooseWildlifeDestination(group);
+            const patch = group.currentPatch;
+
+            if (!patch || patch.amount <= 1) {
+
+                group.currentPatch = null;
+                group.state = "idle";
+                group.decisionTimer = 0.5;
+
+            } else {
+
+                const consumption =
+                    delta * group.members.length * 0.55;
+
+                patch.amount = Math.max(
+                    0,
+                    patch.amount - consumption
+                );
+
+                group.members.forEach(animal => {
+
+                    animal.userData.needs.hunger = Math.max(
+                        0,
+                        animal.userData.needs.hunger - delta * 7
+                    );
+
+                });
+
+                if (getGroupNeeds(group).hunger < 22) {
+                    group.state = "idle";
+                    group.decisionTimer = 2;
+                    group.currentPatch = null;
+                }
             }
         }
 
-        // Orientación general del grupo.
-        const heading = Math.atan2(dx, dz);
 
-        // Animación individual de cada animal.
+        // Beber agua.
+        if (group.state === "drinking") {
+
+            group.members.forEach(animal => {
+
+                animal.userData.needs.thirst = Math.max(
+                    0,
+                    animal.userData.needs.thirst - delta * 12
+                );
+
+            });
+
+            if (getGroupNeeds(group).thirst < 18) {
+
+                group.state = "idle";
+                group.decisionTimer = 2;
+            }
+        }
+
+
+        // Descansar.
+        if (group.state === "resting") {
+
+            group.members.forEach(animal => {
+
+                animal.userData.needs.fatigue = Math.max(
+                    0,
+                    animal.userData.needs.fatigue - delta * 8
+                );
+
+            });
+
+            group.timer -= delta;
+
+            if (
+                group.timer <= 0 &&
+                getGroupNeeds(group).fatigue < 35
+            ) {
+                group.state = "idle";
+                group.decisionTimer = 2;
+            }
+        }
+
+
+        // Tomar decisiones periódicamente.
+        if (group.state === "idle") {
+
+            group.decisionTimer -= delta;
+
+            if (group.decisionTimer <= 0) {
+                decideWildlifeActivity(group);
+            }
+        }
+
+
+        // Orientación del grupo.
+        const heading = Math.atan2(
+            group.targetX - group.centerX,
+            group.targetZ - group.centerZ
+        );
+
+
+        // Animación individual.
         group.members.forEach(animal => {
 
             const data = animal.userData;
             const offset = data.offset;
 
-            // Mantener una formación sencilla.
             const offsetX =
                 offset.x * Math.cos(heading) +
                 offset.z * Math.sin(heading);
@@ -1083,10 +1589,12 @@ function updateWildlife(delta, time) {
 
             animal.rotation.y = heading;
 
-            // Movimiento de las patas.
+
+            // Animación de las patas.
             let walking = 0;
 
-            if (group.state === "walking") {
+            if (group.state.startsWith("walking")) {
+
                 walking =
                     Math.sin(time * 0.008 + data.phase) * 0.35;
             }
@@ -1098,13 +1606,18 @@ function updateWildlife(delta, time) {
 
             });
 
-            // Los animales bajan la cabeza al alimentarse.
+
+            // Movimiento de la cabeza según la actividad.
             if (data.head) {
 
-                if (group.state === "foraging") {
+                if (
+                    group.state === "eating" ||
+                    group.state === "drinking"
+                ) {
 
                     data.head.rotation.x =
-                        0.25 + Math.sin(time * 0.003 + data.phase) * 0.08;
+                        0.25 +
+                        Math.sin(time * 0.003 + data.phase) * 0.08;
 
                 } else if (group.state === "resting") {
 
@@ -1120,6 +1633,12 @@ function updateWildlife(delta, time) {
 
     });
 }
+
+
+/* =========================================
+   FIN DEL ECOSISTEMA
+========================================= */
+
 
 
 /* =========================================
@@ -1928,12 +2447,13 @@ function initCityWorld() {
     renderer.toneMappingExposure = 1.1;
 
    createLighting();
-   createTerrain();
-   createWater();
-   createForests();
-   createRocks();
-   createWildlife();
-   createCamp();
+createTerrain();
+createWater();
+createForests();
+createFoodPatches();
+createRocks();
+createWildlife();
+createCamp();
 
     placementMarker = createMarker();
 
