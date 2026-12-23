@@ -225,9 +225,22 @@ function createForests() {
         crownGeometry, materials.leaves, count
     );
 
-    const dummy = new THREE.Object3D();
+        const dummy = new THREE.Object3D();
     let index = 0;
     let attempts = 0;
+
+    // Calcular el recorrido real del río.
+    const riverPoints = [
+        new THREE.Vector3(-60, -0.3, -18),
+        new THREE.Vector3(-35, -0.3, -12),
+        new THREE.Vector3(-15, -0.3, -18),
+        new THREE.Vector3(5, -0.3, -11),
+        new THREE.Vector3(25, -0.3, -17),
+        new THREE.Vector3(60, -0.3, -10)
+    ];
+
+    const riverCurve = new THREE.CatmullRomCurve3(riverPoints);
+    const riverSamples = riverCurve.getPoints(160);
 
     while (index < count && attempts < count * 5) {
         attempts++;
