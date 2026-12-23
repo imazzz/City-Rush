@@ -235,6 +235,21 @@
                 <strong id="happiness-display">100%</strong>
             </div>
 
+            <div class="city-stat">
+                <span>🪵</span>
+                    <strong id="wood-display">30</strong>
+            </div>
+
+            <div class="city-stat">
+                <span>🪨</span>
+                <strong id="stone-display">20</strong>
+            </div>
+
+             <div class="city-stat">
+                <span>🍎</span>
+                <strong id="food-display">50</strong>
+            </div>
+            
             <button class="header-button" onclick="saveGame()">
                 💾 Guardar
             </button>
@@ -249,47 +264,48 @@
 
             <aside class="game-sidebar">
 
-               
-<h3>CONSTRUIR</h3>
+    <h3>PALEOLÍTICO</h3>
 
-<button class="build-button" onclick="selectBuildTool('select')">
-    👆 <span>Seleccionar</span>
-</button>
+    <div class="build-category-title">HERRAMIENTAS</div>
 
-<button class="build-button" onclick="selectBuildTool('road')">
-    🛣️ <span>Carreteras</span>
-</button>
+    <button class="build-button active"
+            onclick="selectBuildTool('select')">
+        👆 <span>Seleccionar</span>
+    </button>
 
-<button class="build-button" onclick="selectBuildTool('house')">
-    🏠 <span>Viviendas</span>
-</button>
+    <button class="build-button"
+            onclick="selectBuildTool('remove')">
+        🪓 <span>Retirar</span>
+    </button>
 
-<button class="build-button" onclick="selectBuildTool('shop')">
-    🏪 <span>Comercios</span>
-</button>
+    <div class="build-category-title">ASENTAMIENTO</div>
 
-<button class="build-button" onclick="selectBuildTool('service')">
-    🏥 <span>Servicios</span>
-</button>
+    <button class="build-button"
+            onclick="selectBuildTool('shelter')">
+        🛖 <span>Refugio</span>
+    </button>
 
-<button class="build-button" onclick="selectBuildTool('park')">
-    🌳 <span>Parques</span>
-</button>
+    <button class="build-button"
+            onclick="selectBuildTool('storage')">
+        🧺 <span>Almacén</span>
+    </button>
 
-<button class="build-button" onclick="selectBuildTool('tree')">
-    🌲 <span>Árboles</span>
-</button>
+    <button class="build-button"
+            onclick="selectBuildTool('campfire')">
+        🔥 <span>Hoguera</span>
+    </button>
 
-<button class="build-button" onclick="selectBuildTool('bulldozer')">
-    🧹 <span>Demoler</span>
-</button>
+    <button class="build-button"
+            onclick="selectBuildTool('gathering')">
+        🪵 <span>Zona de trabajo</span>
+    </button>
 
-                <div class="sidebar-bottom">
-                    <span>FASE DE DESARROLLO</span>
-                    <strong>0.1</strong>
-                </div>
+    <div class="sidebar-bottom">
+        <span>ERA ACTUAL</span>
+        <strong>PALEOLÍTICO</strong>
+    </div>
 
-            </aside>
+</aside>
 
             <main class="city-area">
 
@@ -322,23 +338,19 @@
 <div class="bottom-toolbar">
 
     <button onclick="resetCamera()">
-        🎯 CENTRAR CÁMARA
+        🎯 CENTRAR
     </button>
 
     <button onclick="rotateBuilding()">
-        🔄 ROTAR
+        🔄 GIRAR
     </button>
 
     <button onclick="saveGame()">
         💾 GUARDAR
     </button>
 
-    <button onclick="showBuildMessage('Economía')">
-        📊 ECONOMÍA
-    </button>
-
-    <button onclick="showBuildMessage('Misiones')">
-        🎯 MISIONES
+    <button onclick="cancelBuildTool()">
+        ✖ CANCELAR
     </button>
 
 </div>
