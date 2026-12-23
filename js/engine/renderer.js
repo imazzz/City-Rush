@@ -691,13 +691,39 @@ function getResources() {
 }
 
 function canPay(cost) {
+
     const resources = getResources();
 
-    if (!resources) return false;
+    if (!resources) {
+        window.showNotification?.(
+            "ERROR: el motor no encuentra tu partida."
+        );
+        return false;
+    }
 
-    return Object.entries(cost).every(([key, amount]) =>
-        (resources[key] ?? 0) >= amount
-    );
+    const missing = Object.entries(cost)
+        .filter(([key, amount]) =>
+            Number(resources[key] ?? 0) < amount
+        );
+
+    if (missing.length > 0) {
+
+        const details = missing.map(([key, amount]) =>
+            key + ": tienes " + (resources[key] ?? 0) +
+            " / necesitas " + amount
+        ).join(" | ");
+
+        window.showNotification?.(
+            "Recursos insuficientes: " + details
+        );
+
+        console.log("Recursos actuales:", resources);
+        console.log("Coste del edificio:", cost);
+
+        return false;
+    }
+
+    return true;
 }
 
 function payCost(cost) {
