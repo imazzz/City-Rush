@@ -1112,7 +1112,11 @@ function removeBuilding(object) {
     clearSelection();
 
     window.refreshCitySave?.();
-    window.showNotification?.("Construcción retirada. Recursos recuperados.");
+window.updatePopulationDisplay?.();
+
+window.showNotification?.(
+    "Construcción retirada. Recursos recuperados."
+);
 }
 
 function handleWorldClick(event) {
