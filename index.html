@@ -248,31 +248,40 @@
 
             <aside class="game-sidebar">
 
-                <h3>CONSTRUIR</h3>
+               
+<h3>CONSTRUIR</h3>
 
-                <button class="build-button" onclick="showBuildMessage('Viviendas')">
-                    🏠 <span>Viviendas</span>
-                </button>
+<button class="build-button" onclick="selectBuildTool('select')">
+    👆 <span>Seleccionar</span>
+</button>
 
-                <button class="build-button" onclick="showBuildMessage('Carreteras')">
-                    🛣️ <span>Carreteras</span>
-                </button>
+<button class="build-button" onclick="selectBuildTool('road')">
+    🛣️ <span>Carreteras</span>
+</button>
 
-                <button class="build-button" onclick="showBuildMessage('Comercios')">
-                    🏪 <span>Comercios</span>
-                </button>
+<button class="build-button" onclick="selectBuildTool('house')">
+    🏠 <span>Viviendas</span>
+</button>
 
-                <button class="build-button" onclick="showBuildMessage('Servicios')">
-                    🏥 <span>Servicios</span>
-                </button>
+<button class="build-button" onclick="selectBuildTool('shop')">
+    🏪 <span>Comercios</span>
+</button>
 
-                <button class="build-button" onclick="showBuildMessage('Parques')">
-                    🌳 <span>Parques</span>
-                </button>
+<button class="build-button" onclick="selectBuildTool('service')">
+    🏥 <span>Servicios</span>
+</button>
 
-                <button class="build-button" onclick="showBuildMessage('Decoración')">
-                    🗽 <span>Decoración</span>
-                </button>
+<button class="build-button" onclick="selectBuildTool('park')">
+    🌳 <span>Parques</span>
+</button>
+
+<button class="build-button" onclick="selectBuildTool('tree')">
+    🌲 <span>Árboles</span>
+</button>
+
+<button class="build-button" onclick="selectBuildTool('bulldozer')">
+    🧹 <span>Demoler</span>
+</button>
 
                 <div class="sidebar-bottom">
                     <span>FASE DE DESARROLLO</span>
@@ -300,8 +309,7 @@
                         🌱 TERRENO DISPONIBLE
                     </div>
 
-                    <div id="city-grid" class="city-grid">
-                    </div>
+                    <canvas id="city-canvas"></canvas>
 
                     <div class="world-hint">
                         El terreno está preparado para construir.
@@ -309,25 +317,31 @@
 
                 </div>
 
-                <div class="bottom-toolbar">
+                
+<div class="bottom-toolbar">
 
-                    <button onclick="showBuildMessage('Mapa')">
-                        🗺️ MAPA
-                    </button>
+    <button onclick="resetCamera()">
+        🎯 CENTRAR CÁMARA
+    </button>
 
-                    <button onclick="showBuildMessage('Economía')">
-                        📊 ECONOMÍA
-                    </button>
+    <button onclick="rotateBuilding()">
+        🔄 ROTAR
+    </button>
 
-                    <button onclick="showBuildMessage('Población')">
-                        👥 POBLACIÓN
-                    </button>
+    <button onclick="saveGame()">
+        💾 GUARDAR
+    </button>
 
-                    <button onclick="showBuildMessage('Misiones')">
-                        🎯 MISIONES
-                    </button>
+    <button onclick="showBuildMessage('Economía')">
+        📊 ECONOMÍA
+    </button>
 
-                </div>
+    <button onclick="showBuildMessage('Misiones')">
+        🎯 MISIONES
+    </button>
+
+</div>
+
 
             </main>
 
