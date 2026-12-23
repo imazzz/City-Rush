@@ -2187,7 +2187,12 @@ function createLighting() {
 function updateCamera() {
     if (!camera) return;
 
-    const distance = 95 / cameraZoom;
+    // Zoom visual real de la cámara ortográfica.
+    camera.zoom = cameraZoom;
+
+    // Mantener una distancia estable respecto al terreno.
+    const distance = 95;
+
     const horizontal = distance * Math.cos(cameraElevation);
     const vertical = distance * Math.sin(cameraElevation);
 
@@ -2198,6 +2203,7 @@ function updateCamera() {
     );
 
     camera.lookAt(cameraTarget);
+    camera.updateProjectionMatrix();
 }
 
 function resetCamera() {
@@ -2786,7 +2792,7 @@ function setupControls() {
         event.preventDefault();
 
         cameraZoom *= event.deltaY < 0 ? 1.12 : 1 / 1.12;
-        cameraZoom = THREE.MathUtils.clamp(cameraZoom, 0.55, 2.8);
+        cameraZoom = THREE.MathUtils.clamp(cameraZoom, 0.55, 4.0);
 
         updateCamera();
     }, { passive: false });
@@ -2953,10 +2959,10 @@ WORLD_LIMIT = Math.max(
 WORLD_SIZE = WORLD_LIMIT * 2;
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9ec9d9);
-    scene.fog = new THREE.Fog(0x9ec9d9, 90, 180);
-
-    camera = new THREE.OrthographicCamera(
-        -28, 28, 28, -28, 0.1, 300
+    scene.fog = new THREE.Fog(0x9ec9d9, 180, 360);
+   
+   camera = new THREE.OrthographicCamera(
+        -28, 28, 28, -28, 0.1, 600
     );
 
     renderer = new THREE.WebGLRenderer({
