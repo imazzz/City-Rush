@@ -1,7 +1,7 @@
 
 /* =========================================
    CITY RUSH - SISTEMA DE POBLACIÓN
-   Identidad y datos individuales
+   Habitantes, necesidades y vida cotidiana
 ========================================= */
 
 window.PopulationSystem = {
@@ -36,6 +36,13 @@ window.PopulationSystem = {
             city.residentSequence = 0;
         }
 
+        city.day = Math.max(1, Number(city.day) || 1);
+        city.year = Math.max(1, Number(city.year) || 1);
+
+        if (!["Primavera", "Verano", "Otoño", "Invierno"].includes(city.season)) {
+            city.season = "Primavera";
+        }
+
         while (city.residents.length < city.population) {
             city.residents.push(this.createResident(city));
         }
@@ -55,27 +62,16 @@ window.PopulationSystem = {
                 Math.floor(Math.random() * this.lastNames.length)
             ];
 
-        const age = 18 + Math.floor(Math.random() * 28);
-
         return {
             id: "resident-" + city.residentSequence,
-
             name: firstName + " " + lastName,
-
-            age: age,
-
+            age: 18 + Math.floor(Math.random() * 28),
             occupation: "Sin especializar",
-
             activity: "En el campamento",
-
             health: 100,
-
             hunger: 100,
-
             energy: 100,
-
             wellbeing: 100,
-
             homeId: "campamento-inicial"
         };
     },
@@ -95,6 +91,121 @@ window.PopulationSystem = {
         return 6 + shelters * 3;
     },
 
+    /* =====================================
+       AVANZAR UN DÍA
+    ===================================== */
+
+    advanceDay(city) {
+
+        if (!city) return;
+
+        this.ensure(city);
+
+        const residents = city.residents;
+        const population = residents.length;
+
+        if (population === 0) return;
+
+        if (!city.resources) {
+            city.resources = {
+                wood: 30,
+                stone: 20,
+                food: 50,
+                fiber: 15
+            };
+        }
+
+        const availableFood = Math.max(
+            0,
+            Number(city.resources.food) || 0
+        );
+
+        let message = "";
+
+        if (availableFood >= population) {
+
+            city.resources.food -= population;
+
+            residents.forEach(resident => {
+                resident.hunger = Math.min(
+                    100,
+                    (Number(resident.hunger) || 0) + 8
+                );
+            });
+
+        } else {
+
+            city.resources.food = 0;
+
+            residents.forEach(resident => {
+                resident.hunger = Math.max(
+                    0,
+                    (Number(resident.hunger) || 0) - 4
+                );
+            });
+
+            message = "La comunidad necesita más alimentos.";
+        }
+
+        residents.forEach(resident => {
+
+            resident.energy = Math.min(
+                100,
+                (Number(resident.energy) || 0) + 4
+            );
+
+            resident.wellbeing = Math.max(
+                0,
+                Math.min(
+                    100,
+                    Math.round(
+                        (resident.hunger + resident.energy +
+                         resident.health) / 3
+                    )
+                )
+            );
+
+        });
+
+        const averageWellbeing = residents.reduce(
+            (total, resident) => total + resident.wellbeing,
+            0
+        ) / population;
+
+        city.happiness = Math.max(
+            0,
+            Math.min(100, Math.round(averageWellbeing))
+        );
+
+        city.day++;
+
+        if (city.day > 30) {
+            city.day = 1;
+
+            const seasons = [
+                "Primavera",
+                "Verano",
+                "Otoño",
+                "Invierno"
+            ];
+
+            const currentSeason = seasons.indexOf(city.season);
+            const nextSeason = (currentSeason + 1) % seasons.length;
+
+            city.season = seasons[nextSeason];
+
+            if (nextSeason === 0) {
+                city.year++;
+            }
+        }
+
+        return message;
+    },
+
+    /* =====================================
+       INTERFAZ
+    ===================================== */
+
     updateDisplay(city) {
 
         if (!city) return;
@@ -111,6 +222,20 @@ window.PopulationSystem = {
         }
 
         this.renderResidents(city);
+    },
+
+    updateCalendar(city) {
+
+        if (!city) return;
+
+        const display = document.querySelector(".city-date");
+
+        if (display) {
+            display.textContent =
+                "📅 Día " + city.day +
+                " · " + city.season +
+                " · Año " + city.year;
+        }
     },
 
     renderResidents(city) {
@@ -151,8 +276,9 @@ window.PopulationSystem = {
 
                         <div class="resident-status">
                             <span>❤️ ${resident.health}%</span>
-                            <span>🍎 ${resident.hunger}%</span>
-                            <span>⚡ ${resident.energy}%</span>
+                            <span>🍎 Hambre: ${resident.hunger}%</span>
+                            <span>⚡ Energía: ${resident.energy}%</span>
+                            <span>😊 Bienestar: ${resident.wellbeing}%</span>
                         </div>
                     </div>
                 </article>
