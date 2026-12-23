@@ -472,14 +472,63 @@ window.updateResourceDisplay = function() {
 
     if (!currentCity || !currentCity.resources) return;
 
-    document.getElementById("wood-display").textContent =
-        currentCity.resources.wood;
+    const resources = currentCity.resources;
 
-    document.getElementById("stone-display").textContent =
-        currentCity.resources.stone;
+    const wood = document.getElementById("wood-display");
+    const stone = document.getElementById("stone-display");
+    const food = document.getElementById("food-display");
+    const fiber = document.getElementById("fiber-display");
 
-    document.getElementById("food-display").textContent =
-        currentCity.resources.food;
+    if (wood) wood.textContent = resources.wood;
+    if (stone) stone.textContent = resources.stone;
+    if (food) food.textContent = resources.food;
+    if (fiber) fiber.textContent = resources.fiber;
+};
+
+
+// RECOLECCIÓN DE RECURSOS
+
+window.collectResource = function(type) {
+
+    if (!currentCity) return;
+
+    if (!currentCity.resources) {
+        currentCity.resources = {
+            wood: 30,
+            stone: 20,
+            food: 50,
+            fiber: 15
+        };
+    }
+
+    const amounts = {
+        wood: 10,
+        stone: 6,
+        food: 10,
+        fiber: 6
+    };
+
+    const names = {
+        wood: "madera",
+        stone: "piedra",
+        food: "comida",
+        fiber: "fibras"
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(amounts, type)) {
+        return;
+    }
+
+    currentCity.resources[type] =
+        (currentCity.resources[type] || 0) + amounts[type];
+
+    updateResourceDisplay();
+
+    saveGame(false);
+
+    showNotification(
+        "Has conseguido " + amounts[type] + " de " + names[type] + "."
+    );
 
 };
 
