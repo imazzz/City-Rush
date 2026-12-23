@@ -1,121 +1,108 @@
-/* =========================================
-   CITY RUSH
-   MOTOR 3D PRINCIPAL
-   Three.js
-========================================= */
 
 import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
-
 /* =========================================
-   VARIABLES PRINCIPALES
+   CITY RUSH - MUNDO Y CONSTRUCCIÓN
 ========================================= */
 
-let scene;
-let camera;
-let renderer;
-let canvas;
-
-let terrain;
-let fire;
-let fireLight;
+let scene, camera, renderer, canvas;
+let terrain, fire, fireLight;
+let worldInitialized = false;
 
 let cameraYaw = Math.PI / 4;
 let cameraElevation = Math.PI / 4.2;
-let cameraDistance = 95;
 let cameraZoom = 1;
-
 let cameraTarget = new THREE.Vector3(0, 0, 0);
 
 let dragging = false;
+let pointerStart = null;
 let lastPointer = { x: 0, y: 0 };
+let activeTool = "select";
+let selectedObject = null;
+let selectedMarker = null;
+let placementMarker = null;
+let buildRotation = 0;
 
-let worldInitialized = false;
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
 
+const CELL_SIZE = 2;
+const WORLD_LIMIT = 56;
 
-/* =========================================
-   COLORES Y MATERIALES
-========================================= */
+const objects = [];
+const treeMeshes = [];
+const waterObjects = [];
 
 const materials = {
-
     grass: new THREE.MeshStandardMaterial({
-        color: 0xffffff,
         vertexColors: true,
         roughness: 1
     }),
-
-    trunk: new THREE.MeshStandardMaterial({
-        color: 0x765034,
-        roughness: 1
-    }),
-
-    leaves: new THREE.MeshStandardMaterial({
-        color: 0x39734b,
-        roughness: 1
-    }),
-
-    rock: new THREE.MeshStandardMaterial({
-        color: 0x77796f,
-        roughness: 1
-    }),
-
-    wood: new THREE.MeshStandardMaterial({
-        color: 0x765034,
-        roughness: 1
-    }),
-
-    hut: new THREE.MeshStandardMaterial({
-        color: 0x9a7848,
-        roughness: 1
-    }),
-
-    roof: new THREE.MeshStandardMaterial({
-        color: 0x80613b,
-        roughness: 1
+    trunk: new THREE.MeshStandardMaterial({ color: 0x765034 }),
+    leaves: new THREE.MeshStandardMaterial({ color: 0x39734b }),
+    rock: new THREE.MeshStandardMaterial({ color: 0x77796f }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x765034 }),
+    hut: new THREE.MeshStandardMaterial({ color: 0x9a7848 }),
+    roof: new THREE.MeshStandardMaterial({ color: 0x80613b }),
+    water: new THREE.MeshStandardMaterial({
+        color: 0x3c9fbd,
+        roughness: 0.25,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.88
     })
-
 };
 
+const BUILDINGS = {
+    shelter: {
+        name: "Refugio paleolítico",
+        wood: 8,
+        stone: 0,
+        food: 0,
+        fiber: 4
+    },
+    storage: {
+        name: "Almacén de recursos",
+        wood: 10,
+        stone: 2,
+        food: 0,
+        fiber: 3
+    },
+    campfire: {
+        name: "Hoguera comunitaria",
+        wood: 5,
+        stone: 4,
+        food: 0,
+        fiber: 0
+    },
+    gathering: {
+        name: "Zona de trabajo",
+        wood: 6,
+        stone: 2,
+        food: 0,
+        fiber: 2
+    }
+};
 
 /* =========================================
-   ALTURA DEL TERRENO
+   TERRENO
 ========================================= */
 
 function terrainHeight(x, z) {
-
     const distance = Math.sqrt(x * x + z * z);
 
     const hills =
-        Math.sin(x * 0.075) *
-        Math.cos(z * 0.08) * 1.2
-        +
-        Math.sin((x + z) * 0.045) * 1.5
-        +
+        Math.sin(x * 0.075) * Math.cos(z * 0.08) * 1.2 +
+        Math.sin((x + z) * 0.045) * 1.5 +
         Math.cos((x - z) * 0.06) * 0.8;
 
-    const flatten = Math.min(distance / 18, 1);
-
-    return hills * flatten;
-
+    return hills * Math.min(distance / 18, 1);
 }
 
-
-/* =========================================
-   CREAR TERRENO
-========================================= */
-
 function createTerrain() {
-
-    const size = 120;
-    const segments = 100;
-
     const geometry = new THREE.PlaneGeometry(
-        size,
-        size,
-        segments,
-        segments
+        120, 120, 120, 120
     );
 
     geometry.rotateX(-Math.PI / 2);
@@ -124,40 +111,28 @@ function createTerrain() {
     const colors = [];
 
     for (let i = 0; i < positions.count; i++) {
-
         const x = positions.getX(i);
         const z = positions.getZ(i);
-
         const height = terrainHeight(x, z);
 
         positions.setY(i, height);
 
         const variation =
-            Math.sin(x * 0.4) *
-            Math.cos(z * 0.35);
+            Math.sin(x * 0.4) * Math.cos(z * 0.35);
 
         let color;
 
         if (height > 2.1) {
-
-            color = new THREE.Color(0x87927c);
-
+            color = new THREE.Color(0x929783);
         } else if (variation > 0.65) {
-
             color = new THREE.Color(0x72965b);
-
         } else if (variation < -0.65) {
-
             color = new THREE.Color(0x477b49);
-
         } else {
-
             color = new THREE.Color(0x5c9655);
-
         }
 
         colors.push(color.r, color.g, color.b);
-
     }
 
     geometry.setAttribute(
@@ -167,123 +142,123 @@ function createTerrain() {
 
     geometry.computeVertexNormals();
 
-    terrain = new THREE.Mesh(
-        geometry,
-        materials.grass
-    );
-
+    terrain = new THREE.Mesh(geometry, materials.grass);
     terrain.receiveShadow = true;
+    terrain.userData.isTerrain = true;
 
     scene.add(terrain);
-
 }
 
+/* =========================================
+   RÍO Y LAGO
+========================================= */
+
+function createWater() {
+    const riverPoints = [
+        new THREE.Vector3(-60, -0.3, -18),
+        new THREE.Vector3(-35, -0.3, -12),
+        new THREE.Vector3(-15, -0.3, -18),
+        new THREE.Vector3(5, -0.3, -11),
+        new THREE.Vector3(25, -0.3, -17),
+        new THREE.Vector3(60, -0.3, -10)
+    ];
+
+    const curve = new THREE.CatmullRomCurve3(riverPoints);
+
+    const river = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 100, 2.7, 12, false),
+        materials.water
+    );
+
+    river.position.y = -0.15;
+    scene.add(river);
+    waterObjects.push(river);
+
+    const lake = new THREE.Mesh(
+        new THREE.CircleGeometry(10, 48),
+        materials.water
+    );
+
+    lake.rotation.x = -Math.PI / 2;
+    lake.scale.set(1.35, 0.8, 1);
+    lake.position.set(35, -0.05, 29);
+
+    scene.add(lake);
+    waterObjects.push(lake);
+}
 
 /* =========================================
-   CREAR BOSQUES
+   BOSQUES
 ========================================= */
 
 function createForests() {
+    const count = 220;
 
-    const treeCount = 220;
+    const trunkGeometry = new THREE.CylinderGeometry(
+        0.16, 0.25, 1.6, 6
+    );
 
-    const trunkGeometry =
-        new THREE.CylinderGeometry(
-            0.16,
-            0.25,
-            1.6,
-            6
-        );
-
-    const crownGeometry =
-        new THREE.ConeGeometry(
-            1.05,
-            2.7,
-            7
-        );
+    const crownGeometry = new THREE.ConeGeometry(
+        1.05, 2.7, 7
+    );
 
     const trunks = new THREE.InstancedMesh(
-        trunkGeometry,
-        materials.trunk,
-        treeCount
+        trunkGeometry, materials.trunk, count
     );
 
     const crowns = new THREE.InstancedMesh(
-        crownGeometry,
-        materials.leaves,
-        treeCount
+        crownGeometry, materials.leaves, count
     );
 
     const dummy = new THREE.Object3D();
-
     let index = 0;
+    let attempts = 0;
 
-    while (index < treeCount) {
+    while (index < count && attempts < count * 5) {
+        attempts++;
 
         const x = (Math.random() - 0.5) * 105;
         const z = (Math.random() - 0.5) * 105;
 
-        const distance = Math.sqrt(x * x + z * z);
-
-        // Dejamos espacio alrededor del campamento.
-        if (distance < 13) continue;
+        if (Math.sqrt(x * x + z * z) < 14) continue;
+        if (Math.abs(z + 15 + Math.sin(x * 0.08) * 4) < 5) continue;
+        if (x > 20 && z > 15) continue;
 
         const height = terrainHeight(x, z);
         const scale = 0.75 + Math.random() * 0.65;
-        const rotation = Math.random() * Math.PI * 2;
 
-        dummy.rotation.set(0, rotation, 0);
-
-        dummy.position.set(
-            x,
-            height + 0.8 * scale,
-            z
-        );
-
+        dummy.position.set(x, height + 0.8 * scale, z);
+        dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
-
         trunks.setMatrixAt(index, dummy.matrix);
 
-        dummy.position.set(
-            x,
-            height + 2.1 * scale,
-            z
-        );
-
+        dummy.position.set(x, height + 2.1 * scale, z);
         dummy.updateMatrix();
-
         crowns.setMatrixAt(index, dummy.matrix);
 
         index++;
-
     }
 
-    trunks.instanceMatrix.needsUpdate = true;
-    crowns.instanceMatrix.needsUpdate = true;
+    trunks.count = index;
+    crowns.count = index;
 
     trunks.castShadow = true;
     crowns.castShadow = true;
 
-    scene.add(trunks);
-    scene.add(crowns);
-
+    scene.add(trunks, crowns);
+    treeMeshes.push(trunks, crowns);
 }
 
-
 /* =========================================
-   CREAR ROCAS
+   ROCAS
 ========================================= */
 
 function createRocks() {
-
     const count = 85;
 
-    const geometry =
-        new THREE.DodecahedronGeometry(0.65, 0);
-
     const rocks = new THREE.InstancedMesh(
-        geometry,
+        new THREE.DodecahedronGeometry(0.65, 0),
         materials.rock,
         count
     );
@@ -291,30 +266,23 @@ function createRocks() {
     const dummy = new THREE.Object3D();
 
     for (let i = 0; i < count; i++) {
-
         const x = (Math.random() - 0.5) * 105;
         const z = (Math.random() - 0.5) * 105;
-
-        const height = terrainHeight(x, z);
         const scale = 0.35 + Math.random() * 1.2;
 
         dummy.position.set(
             x,
-            height + 0.25 * scale,
+            terrainHeight(x, z) + 0.25 * scale,
             z
         );
 
         dummy.rotation.set(
-            Math.random(),
-            Math.random(),
-            Math.random()
+            Math.random(), Math.random(), Math.random()
         );
 
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
-
         rocks.setMatrixAt(i, dummy.matrix);
-
     }
 
     rocks.instanceMatrix.needsUpdate = true;
@@ -322,177 +290,83 @@ function createRocks() {
     rocks.receiveShadow = true;
 
     scene.add(rocks);
-
 }
 
-
 /* =========================================
-   CREAR CABAÑAS PREHISTÓRICAS
+   CAMPAMENTO INICIAL
 ========================================= */
 
 function createHut(x, z, scale = 1) {
-
     const group = new THREE.Group();
 
-    const groundHeight = terrainHeight(x, z);
-
     const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-            0.95,
-            1.15,
-            1.25,
-            7
-        ),
+        new THREE.CylinderGeometry(0.95, 1.15, 1.25, 7),
         materials.hut
     );
 
     base.position.y = 0.62;
 
     const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(
-            1.4,
-            1.7,
-            7
-        ),
+        new THREE.ConeGeometry(1.4, 1.7, 7),
         materials.roof
     );
 
     roof.position.y = 2.05;
 
     const door = new THREE.Mesh(
-        new THREE.BoxGeometry(
-            0.45,
-            0.8,
-            0.12
-        ),
+        new THREE.BoxGeometry(0.45, 0.8, 0.12),
         materials.wood
     );
 
     door.position.set(0, 0.4, 1.02);
 
-    group.add(base);
-    group.add(roof);
-    group.add(door);
+    group.add(base, roof, door);
 
-    group.position.set(
-        x,
-        groundHeight,
-        z
-    );
-
+    group.position.set(x, terrainHeight(x, z), z);
     group.scale.setScalar(scale);
-
     group.rotation.y = Math.random() * Math.PI * 2;
 
     group.traverse(object => {
-
         if (object.isMesh) {
             object.castShadow = true;
             object.receiveShadow = true;
         }
-
     });
 
     scene.add(group);
-
+    return group;
 }
 
-
-/* =========================================
-   CREAR CAMPAMENTO
-========================================= */
-
 function createCamp() {
+    const y = terrainHeight(0, 0);
 
-    const groundHeight = terrainHeight(0, 0);
-
-    // Zona central de la hoguera.
-
-    const fireBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-            1.3,
-            1.5,
-            0.18,
-            12
-        ),
-        new THREE.MeshStandardMaterial({
-            color: 0x665b4b
-        })
+    const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.3, 1.5, 0.18, 12),
+        new THREE.MeshStandardMaterial({ color: 0x665b4b })
     );
 
-    fireBase.position.set(
-        0,
-        groundHeight + 0.1,
-        0
-    );
-
-    scene.add(fireBase);
-
-
-    // Piedras alrededor de la hoguera.
+    base.position.set(0, y + 0.1, 0);
+    scene.add(base);
 
     for (let i = 0; i < 10; i++) {
-
-        const angle =
-            (i / 10) * Math.PI * 2;
+        const angle = i / 10 * Math.PI * 2;
 
         const stone = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(
-                0.28,
-                0
-            ),
+            new THREE.DodecahedronGeometry(0.28, 0),
             materials.rock
         );
 
         stone.position.set(
             Math.cos(angle) * 1.35,
-            groundHeight + 0.3,
+            y + 0.3,
             Math.sin(angle) * 1.35
         );
 
-        stone.castShadow = true;
-
         scene.add(stone);
-
     }
-
-
-    // Leña.
-
-    for (let i = 0; i < 3; i++) {
-
-        const log = new THREE.Mesh(
-            new THREE.CylinderGeometry(
-                0.13,
-                0.13,
-                1.5,
-                7
-            ),
-            materials.wood
-        );
-
-        log.rotation.z = Math.PI / 2;
-        log.rotation.y = i * Math.PI / 3;
-
-        log.position.set(
-            0,
-            groundHeight + 0.35,
-            0
-        );
-
-        scene.add(log);
-
-    }
-
-
-    // Llamas.
 
     fire = new THREE.Mesh(
-        new THREE.ConeGeometry(
-            0.48,
-            1.5,
-            7
-        ),
+        new THREE.ConeGeometry(0.48, 1.5, 7),
         new THREE.MeshStandardMaterial({
             color: 0xff8a26,
             emissive: 0xff4b08,
@@ -500,161 +374,81 @@ function createCamp() {
         })
     );
 
-    fire.position.set(
-        0,
-        groundHeight + 0.95,
-        0
-    );
-
+    fire.position.set(0, y + 0.95, 0);
     scene.add(fire);
 
-
-    fireLight = new THREE.PointLight(
-        0xff9b43,
-        3,
-        13
-    );
-
-    fireLight.position.set(
-        0,
-        groundHeight + 2,
-        0
-    );
-
+    fireLight = new THREE.PointLight(0xff9b43, 3, 13);
+    fireLight.position.set(0, y + 2, 0);
     scene.add(fireLight);
-
-
-    // Refugios del campamento.
 
     createHut(-5, -4, 1);
     createHut(5, -3, 0.9);
     createHut(2, 6, 0.85);
-
 }
-
 
 /* =========================================
    ILUMINACIÓN
 ========================================= */
 
 function createLighting() {
-
-    const ambient = new THREE.HemisphereLight(
-        0xd9efff,
-        0x465b36,
-        2.1
-    );
-
-    scene.add(ambient);
-
+    scene.add(new THREE.HemisphereLight(
+        0xd9efff, 0x465b36, 2.1
+    ));
 
     const sunlight = new THREE.DirectionalLight(
-        0xfff0d2,
-        3
+        0xfff0d2, 3
     );
 
-    sunlight.position.set(
-        -35,
-        65,
-        35
-    );
-
+    sunlight.position.set(-35, 65, 35);
     sunlight.castShadow = true;
-
-    sunlight.shadow.mapSize.set(
-        2048,
-        2048
-    );
-
+    sunlight.shadow.mapSize.set(2048, 2048);
     sunlight.shadow.camera.left = -75;
     sunlight.shadow.camera.right = 75;
     sunlight.shadow.camera.top = 75;
     sunlight.shadow.camera.bottom = -75;
-
     sunlight.shadow.normalBias = 0.04;
 
     scene.add(sunlight);
-
 }
 
-
 /* =========================================
-   PREPARAR CÁMARA ISOMÉTRICA
+   CÁMARA
 ========================================= */
 
 function updateCamera() {
-
     if (!camera) return;
 
-    const horizontalDistance =
-        cameraDistance *
-        Math.cos(cameraElevation);
-
-    const verticalDistance =
-        cameraDistance *
-        Math.sin(cameraElevation);
+    const distance = 95 / cameraZoom;
+    const horizontal = distance * Math.cos(cameraElevation);
+    const vertical = distance * Math.sin(cameraElevation);
 
     camera.position.set(
-        cameraTarget.x +
-            Math.cos(cameraYaw) * horizontalDistance,
-
-        cameraTarget.y + verticalDistance,
-
-        cameraTarget.z +
-            Math.sin(cameraYaw) * horizontalDistance
+        cameraTarget.x + Math.cos(cameraYaw) * horizontal,
+        cameraTarget.y + vertical,
+        cameraTarget.z + Math.sin(cameraYaw) * horizontal
     );
 
-    camera.zoom = cameraZoom;
-
     camera.lookAt(cameraTarget);
-
-    camera.updateProjectionMatrix();
-
 }
-
-
-/* =========================================
-   CENTRAR CÁMARA
-========================================= */
 
 function resetCamera() {
-
     cameraYaw = Math.PI / 4;
     cameraElevation = Math.PI / 4.2;
-
-    cameraDistance = 95;
     cameraZoom = 1;
-
     cameraTarget.set(0, 0, 0);
-
     updateCamera();
-
 }
-
-
-/* =========================================
-   GIRAR CÁMARA
-========================================= */
 
 function rotateCamera() {
-
     cameraYaw += Math.PI / 2;
-
     updateCamera();
-
 }
 
-
-/* =========================================
-   MOVIMIENTO DE CÁMARA
-========================================= */
-
 function moveCamera(event) {
-
     if (!dragging || !camera) return;
 
-    const deltaX = event.clientX - lastPointer.x;
-    const deltaY = event.clientY - lastPointer.y;
+    const dx = event.clientX - lastPointer.x;
+    const dy = event.clientY - lastPointer.y;
 
     lastPointer.x = event.clientX;
     lastPointer.y = event.clientY;
@@ -666,160 +460,619 @@ function moveCamera(event) {
         .normalize();
 
     const forward = new THREE.Vector3();
-
     camera.getWorldDirection(forward);
-
     forward.y = 0;
     forward.normalize();
 
-    const unitsPerPixel =
-        0.075 / cameraZoom;
+    const units = 0.075 / cameraZoom;
 
-    cameraTarget.addScaledVector(
-        right,
-        -deltaX * unitsPerPixel
-    );
-
-    cameraTarget.addScaledVector(
-        forward,
-        deltaY * unitsPerPixel
-    );
+    cameraTarget.addScaledVector(right, -dx * units);
+    cameraTarget.addScaledVector(forward, dy * units);
 
     cameraTarget.x = THREE.MathUtils.clamp(
-        cameraTarget.x,
-        -48,
-        48
+        cameraTarget.x, -48, 48
     );
 
     cameraTarget.z = THREE.MathUtils.clamp(
-        cameraTarget.z,
-        -48,
-        48
+        cameraTarget.z, -48, 48
     );
 
     updateCamera();
-
 }
 
-
 /* =========================================
-   CONTROLES DEL RATÓN
+   PARCELAS Y SELECCIÓN
 ========================================= */
 
-function setupControls() {
+function snapPosition(value) {
+    return Math.round(value / CELL_SIZE) * CELL_SIZE;
+}
 
-    if (canvas.dataset.controlsReady === "true") {
+function getGroundPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+
+    const hits = raycaster.intersectObject(terrain, false);
+
+    return hits.length ? hits[0].point : null;
+}
+
+function createMarker(color = 0x72ffd0) {
+    const marker = new THREE.Mesh(
+        new THREE.PlaneGeometry(CELL_SIZE, CELL_SIZE),
+        new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.35,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        })
+    );
+
+    marker.rotation.x = -Math.PI / 2;
+    marker.position.y = 0.12;
+    marker.visible = false;
+    scene.add(marker);
+
+    return marker;
+}
+
+function getCellKey(x, z) {
+    return `${x}:${z}`;
+}
+
+function occupied(x, z) {
+    return objects.some(item =>
+        item.userData.cellX === x &&
+        item.userData.cellZ === z
+    );
+}
+
+function updatePlacementMarker(event) {
+    if (!placementMarker) return;
+
+    const point = getGroundPoint(event);
+
+    if (!point) {
+        placementMarker.visible = false;
         return;
     }
 
-    canvas.dataset.controlsReady = "true";
+    const x = snapPosition(point.x);
+    const z = snapPosition(point.z);
 
-
-    canvas.addEventListener(
-        "pointerdown",
-        event => {
-
-            if (event.button !== 0) return;
-
-            dragging = true;
-
-            lastPointer.x = event.clientX;
-            lastPointer.y = event.clientY;
-
-            canvas.setPointerCapture(event.pointerId);
-
-        }
+    placementMarker.position.set(
+        x,
+        terrainHeight(x, z) + 0.15,
+        z
     );
 
-
-    canvas.addEventListener(
-        "pointermove",
-        moveCamera
+    placementMarker.material.color.set(
+        occupied(x, z) ? 0xff5555 : 0x72ffd0
     );
 
-
-    canvas.addEventListener(
-        "pointerup",
-        () => {
-            dragging = false;
-        }
-    );
-
-
-    canvas.addEventListener(
-        "pointercancel",
-        () => {
-            dragging = false;
-        }
-    );
-
-
-    canvas.addEventListener(
-        "wheel",
-        event => {
-
-            event.preventDefault();
-
-            if (event.deltaY < 0) {
-                cameraZoom *= 1.12;
-            } else {
-                cameraZoom /= 1.12;
-            }
-
-            cameraZoom = THREE.MathUtils.clamp(
-                cameraZoom,
-                0.55,
-                2.8
-            );
-
-            updateCamera();
-
-        },
-        { passive: false }
-    );
-
-
-    window.addEventListener(
-        "keydown",
-        event => {
-
-            const tag = event.target?.tagName;
-
-            if (
-                tag === "INPUT" ||
-                tag === "TEXTAREA" ||
-                tag === "SELECT"
-            ) {
-                return;
-            }
-
-            if (
-                event.key.toLowerCase() === "q" ||
-                event.key === "ArrowLeft"
-            ) {
-                rotateCamera();
-            }
-
-            if (
-                event.key.toLowerCase() === "e" ||
-                event.key === "ArrowRight"
-            ) {
-                cameraYaw -= Math.PI / 2;
-                updateCamera();
-            }
-
-        }
-    );
-
+    placementMarker.visible = activeTool !== "select";
 }
 
+/* =========================================
+   EDIFICIOS
+========================================= */
+
+function makeBuilding(type, x, z, rotation = 0) {
+    const group = new THREE.Group();
+    const y = terrainHeight(x, z);
+
+    if (type === "shelter") {
+        const base = new THREE.Mesh(
+            new THREE.ConeGeometry(1.35, 2.5, 6),
+            materials.hut
+        );
+
+        base.position.y = 1.25;
+        group.add(base);
+
+        const entrance = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 0.9, 0.15),
+            materials.wood
+        );
+
+        entrance.position.set(0, 0.45, 1.05);
+        group.add(entrance);
+    }
+
+    if (type === "storage") {
+        const base = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 1.2, 1.8),
+            materials.wood
+        );
+
+        base.position.y = 0.6;
+        group.add(base);
+
+        const roof = new THREE.Mesh(
+            new THREE.ConeGeometry(1.65, 1.1, 4),
+            materials.roof
+        );
+
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 1.7;
+        group.add(roof);
+    }
+
+    if (type === "campfire") {
+        const stones = new THREE.Group();
+
+        for (let i = 0; i < 8; i++) {
+            const angle = i / 8 * Math.PI * 2;
+
+            const stone = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.3, 0),
+                materials.rock
+            );
+
+            stone.position.set(
+                Math.cos(angle) * 0.8,
+                0.2,
+                Math.sin(angle) * 0.8
+            );
+
+            stones.add(stone);
+        }
+
+        const flame = new THREE.Mesh(
+            new THREE.ConeGeometry(0.45, 1.2, 7),
+            new THREE.MeshStandardMaterial({
+                color: 0xff8a26,
+                emissive: 0xff4b08,
+                emissiveIntensity: 1.2
+            })
+        );
+
+        flame.position.y = 0.8;
+        group.add(stones, flame);
+    }
+
+    if (type === "gathering") {
+        const platform = new THREE.Mesh(
+            new THREE.BoxGeometry(2.5, 0.18, 2),
+            materials.wood
+        );
+
+        platform.position.y = 0.15;
+        group.add(platform);
+
+        for (let i = 0; i < 3; i++) {
+            const log = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.13, 0.13, 1.4, 7),
+                materials.wood
+            );
+
+            log.rotation.z = Math.PI / 2;
+            log.position.set(0, 0.4 + i * 0.18, -0.4);
+            group.add(log);
+        }
+    }
+
+    group.position.set(x, y, z);
+    group.rotation.y = rotation;
+
+    group.traverse(child => {
+        if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+        }
+    });
+
+    group.userData = {
+        building: true,
+        type,
+        name: BUILDINGS[type].name,
+        cellX: x,
+        cellZ: z
+    };
+
+    return group;
+}
+
+function getResources() {
+    const city = window.getCurrentCity?.();
+
+    if (!city) return null;
+
+    city.resources ??= {
+        wood: 30, stone: 20, food: 50, fiber: 15
+    };
+
+    return city.resources;
+}
+
+function canPay(cost) {
+    const resources = getResources();
+
+    if (!resources) return false;
+
+    return Object.entries(cost).every(([key, amount]) =>
+        (resources[key] ?? 0) >= amount
+    );
+}
+
+function payCost(cost) {
+    const resources = getResources();
+
+    Object.entries(cost).forEach(([key, amount]) => {
+        resources[key] = (resources[key] ?? 0) - amount;
+    });
+
+    window.updateResourceDisplay?.();
+}
+
+function refundCost(cost) {
+    const resources = getResources();
+
+    Object.entries(cost).forEach(([key, amount]) => {
+        resources[key] = (resources[key] ?? 0) + amount;
+    });
+
+    window.updateResourceDisplay?.();
+}
+
+function placeBuilding(x, z) {
+    const definition = BUILDINGS[activeTool];
+
+    if (!definition) return;
+
+    if (occupied(x, z)) {
+        window.showNotification?.("Esta parcela ya está ocupada.");
+        return;
+    }
+
+    if (!canPay(definition)) {
+        window.showNotification?.("No tienes suficientes recursos.");
+        return;
+    }
+
+    payCost(definition);
+
+    const group = makeBuilding(
+        activeTool, x, z, buildRotation
+    );
+
+    scene.add(group);
+    objects.push(group);
+
+    const city = window.getCurrentCity?.();
+
+    city.buildings.push({
+        type: activeTool,
+        x,
+        z,
+        rotation: buildRotation
+    });
+
+    window.refreshCitySave?.();
+
+    window.showNotification?.(
+        definition.name + " construido."
+    );
+
+    selectObject(group);
+}
 
 /* =========================================
-   AJUSTAR TAMAÑO DEL MOTOR
+   CARGAR CONSTRUCCIONES GUARDADAS
+========================================= */
+
+function loadBuildings() {
+    const city = window.getCurrentCity?.();
+
+    if (!city || !Array.isArray(city.buildings)) return;
+
+    city.buildings.forEach(saved => {
+        if (!BUILDINGS[saved.type]) return;
+
+        const x = snapPosition(saved.x);
+        const z = snapPosition(saved.z);
+
+        if (occupied(x, z)) return;
+
+        const group = makeBuilding(
+            saved.type, x, z, saved.rotation || 0
+        );
+
+        scene.add(group);
+        objects.push(group);
+    });
+}
+
+/* =========================================
+   SELECCIONAR Y DEMOLER
+========================================= */
+
+function clearSelection() {
+    if (selectedMarker) {
+        scene.remove(selectedMarker);
+        selectedMarker.geometry.dispose();
+        selectedMarker.material.dispose();
+        selectedMarker = null;
+    }
+
+    selectedObject = null;
+}
+
+function selectObject(object) {
+    clearSelection();
+
+    selectedObject = object;
+
+    const box = new THREE.Box3().setFromObject(object);
+    const size = box.getSize(new THREE.Vector3());
+
+    selectedMarker = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 1.28, 32),
+        new THREE.MeshBasicMaterial({
+            color: 0xffe27a,
+            side: THREE.DoubleSide
+        })
+    );
+
+    selectedMarker.rotation.x = -Math.PI / 2;
+    selectedMarker.scale.set(
+        Math.max(1, size.x / 2),
+        Math.max(1, size.z / 2),
+        1
+    );
+
+    selectedMarker.position.set(
+        object.position.x,
+        terrainHeight(object.position.x, object.position.z) + 0.2,
+        object.position.z
+    );
+
+    scene.add(selectedMarker);
+
+    window.showNotification?.(
+        object.userData.name || "Objeto seleccionado"
+    );
+}
+
+function removeBuilding(object) {
+    const city = window.getCurrentCity?.();
+
+    if (!city || !object.userData.building) return;
+
+    const definition = BUILDINGS[object.userData.type];
+
+    if (definition) {
+        refundCost(definition);
+    }
+
+    city.buildings = city.buildings.filter(item =>
+        !(item.x === object.userData.cellX &&
+          item.z === object.userData.cellZ)
+    );
+
+    scene.remove(object);
+
+    const index = objects.indexOf(object);
+    if (index >= 0) objects.splice(index, 1);
+
+    clearSelection();
+
+    window.refreshCitySave?.();
+    window.showNotification?.("Construcción retirada. Recursos recuperados.");
+}
+
+function handleWorldClick(event) {
+    const point = getGroundPoint(event);
+
+    if (!point) return;
+
+    const x = snapPosition(point.x);
+    const z = snapPosition(point.z);
+
+    if (Math.abs(x) > WORLD_LIMIT || Math.abs(z) > WORLD_LIMIT) {
+        return;
+    }
+
+    if (activeTool === "select") {
+        const rect = canvas.getBoundingClientRect();
+
+        pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(objects, true);
+
+        if (hits.length) {
+            let target = hits[0].object;
+
+            while (target.parent && !target.userData.building) {
+                target = target.parent;
+            }
+
+            if (target.userData.building) {
+                selectObject(target);
+                return;
+            }
+        }
+
+        clearSelection();
+        return;
+    }
+
+    if (activeTool === "remove") {
+        const rect = canvas.getBoundingClientRect();
+
+        pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(objects, true);
+
+        if (hits.length) {
+            let target = hits[0].object;
+
+            while (target.parent && !target.userData.building) {
+                target = target.parent;
+            }
+
+            if (target.userData.building) {
+                removeBuilding(target);
+            }
+        }
+
+        return;
+    }
+
+    if (BUILDINGS[activeTool]) {
+        placeBuilding(x, z);
+    }
+}
+
+/* =========================================
+   CONTROLES
+========================================= */
+
+function setupControls() {
+    if (canvas.dataset.controlsReady === "true") return;
+    canvas.dataset.controlsReady = "true";
+
+    canvas.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+
+        dragging = true;
+        pointerStart = { x: event.clientX, y: event.clientY };
+        lastPointer = { x: event.clientX, y: event.clientY };
+
+        canvas.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", event => {
+        if (dragging) {
+            moveCamera(event);
+        } else {
+            updatePlacementMarker(event);
+        }
+    });
+
+    canvas.addEventListener("pointerup", event => {
+        if (!dragging) return;
+
+        const dx = event.clientX - pointerStart.x;
+        const dy = event.clientY - pointerStart.y;
+
+        dragging = false;
+
+        if (Math.hypot(dx, dy) < 5) {
+            handleWorldClick(event);
+        }
+    });
+
+    canvas.addEventListener("pointercancel", () => {
+        dragging = false;
+    });
+
+    canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+
+        cameraZoom *= event.deltaY < 0 ? 1.12 : 1 / 1.12;
+        cameraZoom = THREE.MathUtils.clamp(cameraZoom, 0.55, 2.8);
+
+        updateCamera();
+    }, { passive: false });
+
+    window.addEventListener("keydown", event => {
+        const tag = event.target?.tagName;
+
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+
+        if (event.key.toLowerCase() === "q" || event.key === "ArrowLeft") {
+            rotateCamera();
+        }
+
+        if (event.key.toLowerCase() === "e" || event.key === "ArrowRight") {
+            cameraYaw -= Math.PI / 2;
+            updateCamera();
+        }
+
+        if (event.key === "Escape") {
+            window.cancelBuildTool();
+        }
+    });
+}
+
+/* =========================================
+   HERRAMIENTAS DE CONSTRUCCIÓN
+========================================= */
+
+window.selectBuildTool = function(tool) {
+    if (tool !== "select" && tool !== "remove" && !BUILDINGS[tool]) {
+        return;
+    }
+
+    activeTool = tool;
+    clearSelection();
+
+    document.querySelectorAll(".build-button").forEach(button => {
+        button.classList.remove("active");
+    });
+
+    const buttons = [...document.querySelectorAll(".build-button")];
+
+    const toolOrder = [
+        "select", "remove", "shelter",
+        "storage", "campfire", "gathering"
+    ];
+
+    const index = toolOrder.indexOf(tool);
+
+    if (index >= 0) {
+        buttons[index]?.classList.add("active");
+    }
+
+    if (placementMarker) {
+        placementMarker.visible = tool !== "select";
+    }
+
+    const names = {
+        select: "Seleccionar",
+        remove: "Retirar construcciones",
+        shelter: "Construir refugio",
+        storage: "Construir almacén",
+        campfire: "Construir hoguera",
+        gathering: "Construir zona de trabajo"
+    };
+
+    window.showNotification?.(names[tool] || "Herramienta seleccionada");
+};
+
+window.cancelBuildTool = function() {
+    window.selectBuildTool("select");
+};
+
+window.rotateBuilding = function() {
+    buildRotation += Math.PI / 2;
+
+    if (buildRotation >= Math.PI * 2) {
+        buildRotation = 0;
+    }
+
+    window.showNotification?.("Orientación de construcción cambiada.");
+};
+
+window.resetCamera = resetCamera;
+
+/* =========================================
+   TAMAÑO DEL CANVAS
 ========================================= */
 
 function resizeWorld() {
-
     if (!renderer || !camera || !canvas) return;
 
     const width = canvas.clientWidth;
@@ -827,11 +1080,7 @@ function resizeWorld() {
 
     if (!width || !height) return;
 
-    renderer.setSize(
-        width,
-        height,
-        false
-    );
+    renderer.setSize(width, height, false);
 
     camera.left = -width / height * 28;
     camera.right = width / height * 28;
@@ -839,44 +1088,34 @@ function resizeWorld() {
     camera.bottom = -28;
 
     camera.updateProjectionMatrix();
-
 }
 
-
 /* =========================================
-   ANIMACIÓN DEL MUNDO
+   ANIMACIÓN
 ========================================= */
 
 function animate(time) {
-
     if (!renderer || !scene || !camera) return;
 
     if (fire && fireLight) {
-
-        const pulse =
-            Math.sin(time * 0.008) * 0.08;
-
-        fire.scale.y = 1 + pulse;
-
-        fireLight.intensity =
-            2.7 + Math.sin(time * 0.01) * 0.35;
-
+        fire.scale.y = 1 + Math.sin(time * 0.008) * 0.08;
+        fireLight.intensity = 2.7 + Math.sin(time * 0.01) * 0.35;
     }
 
-    renderer.render(
-        scene,
-        camera
-    );
+    waterObjects.forEach((water, index) => {
+        water.position.y =
+            (index === 0 ? -0.15 : -0.05) +
+            Math.sin(time * 0.0015 + index) * 0.035;
+    });
 
+    renderer.render(scene, camera);
 }
 
-
 /* =========================================
-   INICIAR MUNDO CITY RUSH
+   INICIAR MUNDO
 ========================================= */
 
 function initCityWorld() {
-
     canvas = document.getElementById("city-canvas");
 
     if (!canvas) {
@@ -885,155 +1124,66 @@ function initCityWorld() {
     }
 
     if (worldInitialized) {
-
         resizeWorld();
         updateCamera();
-
         return;
-
     }
 
-
     scene = new THREE.Scene();
-
     scene.background = new THREE.Color(0x9ec9d9);
-
-    scene.fog = new THREE.Fog(
-        0x9ec9d9,
-        85,
-        175
-    );
-
+    scene.fog = new THREE.Fog(0x9ec9d9, 90, 180);
 
     camera = new THREE.OrthographicCamera(
-        -28,
-        28,
-        28,
-        -28,
-        0.1,
-        300
+        -28, 28, 28, -28, 0.1, 300
     );
 
-
     renderer = new THREE.WebGLRenderer({
-
-        canvas: canvas,
-
+        canvas,
         antialias: true,
-
         powerPreference: "high-performance"
-
     });
 
-
     renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio || 1, 1.75)
+        Math.min(window.devicePixelRatio || 1, 1.5)
     );
 
     renderer.shadowMap.enabled = true;
-
-    renderer.shadowMap.type =
-        THREE.PCFSoftShadowMap;
-
-    renderer.outputColorSpace =
-        THREE.SRGBColorSpace;
-
-    renderer.toneMapping =
-        THREE.ACESFilmicToneMapping;
-
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
 
-
     createLighting();
-
     createTerrain();
-
+    createWater();
     createForests();
-
     createRocks();
-
     createCamp();
 
+    placementMarker = createMarker();
 
     updateCamera();
-
     setupControls();
-
     resizeWorld();
+    loadBuildings();
 
-
-    const resizeObserver = new ResizeObserver(() => {
-        resizeWorld();
-    });
-
-    resizeObserver.observe(
-        canvas.parentElement
-    );
-
+    const observer = new ResizeObserver(resizeWorld);
+    observer.observe(canvas.parentElement);
 
     const label = document.querySelector(".world-label");
-
     const hint = document.querySelector(".world-hint");
 
-    if (label) {
-        label.textContent = "🌲 VALLE PREHISTÓRICO";
-    }
+    if (label) label.textContent = "🌲 VALLE PREHISTÓRICO";
 
     if (hint) {
         hint.textContent =
-            "Arrastra para moverte · Rueda para zoom · Q/E o botones para girar";
+            "Arrastra para moverte · Rueda para zoom · Q/E para girar · Selecciona una parcela para construir";
     }
-
 
     worldInitialized = true;
-
     renderer.setAnimationLoop(animate);
 
-    console.log("CITY RUSH: motor 3D iniciado correctamente.");
-
+    console.log("CITY RUSH: mundo y construcción inicializados.");
 }
 
-
-/* =========================================
-   CONECTAR CON LA INTERFAZ HTML
-========================================= */
-
 window.initCityWorld = initCityWorld;
-
-window.resetCamera = resetCamera;
-
-window.rotateBuilding = rotateCamera;
-
-
-window.selectBuildTool = function(tool) {
-
-    document.querySelectorAll(".build-button").forEach(button => {
-        button.classList.remove("active");
-    });
-
-    const buttons = document.querySelectorAll(".build-button");
-
-    const tools = [
-        "select",
-        "road",
-        "house",
-        "shop",
-        "service",
-        "park",
-        "tree",
-        "bulldozer"
-    ];
-
-    const index = tools.indexOf(tool);
-
-    if (index >= 0 && buttons[index]) {
-        buttons[index].classList.add("active");
-    }
-
-    if (typeof window.showNotification === "function") {
-        window.showNotification(
-            "Herramienta seleccionada: " + tool
-        );
-    }
-
-};
