@@ -205,6 +205,7 @@ function updateCityStats() {
         currentCity.money.toLocaleString("es-ES") + " €";
 
     window.PopulationSystem?.updateDisplay(currentCity);
+    window.PopulationSystem?.updateCalendar(currentCity);
 
     document.getElementById("happiness-display").textContent =
         currentCity.happiness + "%";
@@ -546,3 +547,38 @@ window.updatePopulationDisplay = function() {
 
     window.PopulationSystem?.updateDisplay(currentCity);
 };
+/* =========================================
+   SIMULACIÓN DEL MUNDO
+========================================= */
+
+window.cityRushSimulationStarted = false;
+
+if (!window.cityRushSimulationStarted) {
+
+    window.cityRushSimulationStarted = true;
+
+    setInterval(() => {
+
+        if (!currentCity) return;
+
+        const gameScreen = document.getElementById("game-screen");
+
+        if (!gameScreen || !gameScreen.classList.contains("active")) {
+            return;
+        }
+
+        const message =
+            window.PopulationSystem?.advanceDay(currentCity);
+
+        updateCityStats();
+        updateResourceDisplay();
+
+        saveGame(false);
+
+        if (message) {
+            showNotification(message);
+        }
+
+    }, 60000);
+
+}
