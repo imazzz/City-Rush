@@ -226,6 +226,79 @@ window.PopulationSystem = {
     },
 
     /* =====================================
+       PRODUCCIÓN DE RECURSOS
+    ===================================== */
+
+    getDailyProduction(city) {
+
+        if (!city || !Array.isArray(city.residents)) {
+            return { wood: 0, stone: 0, food: 0 };
+        }
+
+        const production = {
+            wood: 0,
+            stone: 0,
+            food: 0
+        };
+
+        city.residents.forEach(resident => {
+
+            switch (resident.occupation) {
+
+                case "Leñador":
+                    production.wood += 2;
+                    break;
+
+                case "Cantero":
+                    production.stone += 1;
+                    break;
+
+                case "Recolector de alimentos":
+                    production.food += 2;
+                    break;
+
+            }
+
+        });
+
+        return production;
+    },
+
+    applyDailyProduction(city) {
+
+        if (!city) return;
+
+        if (!city.resources) {
+            city.resources = {
+                wood: 30,
+                stone: 20,
+                food: 50,
+                fiber: 15
+            };
+        }
+
+        const production = this.getDailyProduction(city);
+
+        city.resources.wood =
+            (Number(city.resources.wood) || 0) + production.wood;
+
+        city.resources.stone =
+            (Number(city.resources.stone) || 0) + production.stone;
+
+        city.resources.food =
+            (Number(city.resources.food) || 0) + production.food;
+
+        city.lastProduction = {
+            day: city.day,
+            wood: production.wood,
+            stone: production.stone,
+            food: production.food
+        };
+
+        return production;
+    },
+
+    /* =====================================
        AVANZAR UN DÍA
     ===================================== */
 
@@ -248,7 +321,9 @@ window.PopulationSystem = {
                 fiber: 15
             };
         }
-
+        // Los habitantes producen recursos antes de comer.
+        this.applyDailyProduction(city);
+       
         const availableFood = Math.max(
             0,
             Number(city.resources.food) || 0
@@ -389,13 +464,41 @@ window.PopulationSystem = {
         const assigned = this.getAssignedWorkers(city);
         const available = Math.max(0, capacity - assigned);
 
+        
+        const production = this.getDailyProduction(city);
+
+        const lastProduction = city.lastProduction || {
+            wood: 0,
+            stone: 0,
+            food: 0
+        };
+
         const summary = `
             <div class="work-summary">
                 <strong>🏕️ Puestos de trabajo</strong>
                 <span>${assigned} / ${capacity} ocupados</span>
                 <small>${available} puestos disponibles</small>
             </div>
+
+            <div class="production-summary">
+
+                <strong>📦 Producción diaria estimada</strong>
+
+                <div class="production-resources">
+                    <span>🪵 +${production.wood} madera</span>
+                    <span>🪨 +${production.stone} piedra</span>
+                    <span>🍎 +${production.food} comida</span>
+                </div>
+
+                <small>
+                    Último día: +${lastProduction.wood} madera,
+                    +${lastProduction.stone} piedra y
+                    +${lastProduction.food} comida.
+                </small>
+
+            </div>
         `;
+
 
         if (residents.length === 0) {
             container.innerHTML =
