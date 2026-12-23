@@ -28,7 +28,8 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
 const CELL_SIZE = 2;
-const WORLD_LIMIT = 56;
+let WORLD_LIMIT = 66;
+let WORLD_SIZE = 132;
 
 const objects = [];
 const treeMeshes = [];
@@ -94,14 +95,47 @@ const BUILDINGS = {
 ========================================= */
 
 function terrainHeight(x, z) {
+
     const distance = Math.sqrt(x * x + z * z);
 
+    // Relieve natural de colinas y valles.
     const hills =
         Math.sin(x * 0.075) * Math.cos(z * 0.08) * 1.2 +
         Math.sin((x + z) * 0.045) * 1.5 +
         Math.cos((x - z) * 0.06) * 0.8;
 
-    // Depresión natural para formar el lago.
+    // Grandes formaciones montañosas.
+    const mountainRanges = [
+        { x: -48, z: 42, radius: 25, height: 13 },
+        { x: 48, z: 48, radius: 27, height: 16 },
+        { x: -55, z: -48, radius: 22, height: 12 },
+        { x: 55, z: -45, radius: 24, height: 14 }
+    ];
+
+    let mountains = 0;
+
+    mountainRanges.forEach(mountain => {
+
+        const dx = x - mountain.x;
+        const dz = z - mountain.z;
+
+        const d = Math.sqrt(dx * dx + dz * dz);
+
+        const influence = Math.exp(
+            -(d * d) / (mountain.radius * mountain.radius)
+        );
+
+        const ridges =
+            Math.abs(
+                Math.sin(x * 0.11 + z * 0.07) *
+                Math.cos(z * 0.09)
+            );
+
+        mountains += influence * mountain.height *
+            (0.65 + ridges * 0.35);
+    });
+
+    // Cuenca del lago existente.
     const lakeDistance = Math.sqrt(
         Math.pow((x - 35) / 18, 2) +
         Math.pow((z - 29) / 12, 2)
@@ -112,12 +146,25 @@ function terrainHeight(x, z) {
 
     const lakeBasin = 1.65 * (1 - smooth);
 
-    return hills * Math.min(distance / 18, 1) - lakeBasin;
+    return (
+        hills * Math.min(distance / 18, 1) +
+        mountains -
+        lakeBasin
+    );
 }
 
 function createTerrain() {
+
+    const segments = Math.min(
+        220,
+        Math.round(WORLD_SIZE * 1.5)
+    );
+
     const geometry = new THREE.PlaneGeometry(
-        120, 120, 120, 120
+        WORLD_SIZE,
+        WORLD_SIZE,
+        segments,
+        segments
     );
 
     geometry.rotateX(-Math.PI / 2);
@@ -126,19 +173,25 @@ function createTerrain() {
     const colors = [];
 
     for (let i = 0; i < positions.count; i++) {
+
         const x = positions.getX(i);
         const z = positions.getZ(i);
+
         const height = terrainHeight(x, z);
 
         positions.setY(i, height);
 
         const variation =
-            Math.sin(x * 0.4) * (z * 0.35);
+            Math.sin(x * 0.4) * Math.cos(z * 0.35);
 
         let color;
 
-        if (height > 2.1) {
+        if (height > 11) {
             color = new THREE.Color(0x929783);
+        } else if (height > 7) {
+            color = new THREE.Color(0x858879);
+        } else if (height > 3) {
+            color = new THREE.Color(0x78966a);
         } else if (variation > 0.65) {
             color = new THREE.Color(0x72965b);
         } else if (variation < -0.65) {
@@ -149,6 +202,8 @@ function createTerrain() {
 
         colors.push(color.r, color.g, color.b);
     }
+
+    geometry.attributes.position.needsUpdate = true;
 
     geometry.setAttribute(
         "color",
@@ -207,7 +262,10 @@ function createWater() {
 ========================================= */
 
 function createForests() {
-    const count = 220;
+    
+   const count = Math.round(
+    220 * Math.pow(WORLD_LIMIT / 56, 2)
+);
 
     const trunkGeometry = new THREE.CylinderGeometry(
         0.16, 0.25, 1.6, 6
@@ -245,8 +303,8 @@ function createForests() {
     while (index < count && attempts < count * 5) {
         attempts++;
 
-        const x = (Math.random() - 0.5) * 105;
-        const z = (Math.random() - 0.5) * 105;
+    const x = (Math.random() - 0.5) * WORLD_SIZE * 0.9;
+    const z = (Math.random() - 0.5) * WORLD_SIZE * 0.9;
 
                 // Mantener despejada la zona central del campamento.
         if (Math.sqrt(x * x + z * z) < 14) continue;
@@ -304,7 +362,10 @@ function createForests() {
 ========================================= */
 
 function createRocks() {
-    const count = 85;
+    
+   const count = Math.round(
+    85 * Math.pow(WORLD_LIMIT / 56, 2)
+);
 
     const rocks = new THREE.InstancedMesh(
         new THREE.DodecahedronGeometry(0.65, 0),
@@ -915,8 +976,8 @@ function getAnimalSpawnPosition() {
 
     for (let attempt = 0; attempt < 100; attempt++) {
 
-        const x = (Math.random() - 0.5) * 92;
-        const z = (Math.random() - 0.5) * 92;
+const x = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
+const z = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
 
         if (Math.sqrt(x * x + z * z) < 14) continue;
         if (isWaterPosition(x, z)) continue;
@@ -1027,8 +1088,8 @@ function createFoodPatches() {
 
         attempts++;
 
-        const x = (Math.random() - 0.5) * 92;
-        const z = (Math.random() - 0.5) * 92;
+const x = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
+const z = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
 
         if (Math.sqrt(x * x + z * z) < 17) continue;
         if (isWaterPosition(x, z)) continue;
@@ -1758,13 +1819,17 @@ function moveCamera(event) {
     cameraTarget.addScaledVector(right, -dx * units);
     cameraTarget.addScaledVector(forward, dy * units);
 
-    cameraTarget.x = THREE.MathUtils.clamp(
-        cameraTarget.x, -48, 48
-    );
+   cameraTarget.x = THREE.MathUtils.clamp(
+    cameraTarget.x,
+    -WORLD_LIMIT + 8,
+    WORLD_LIMIT - 8
+);
 
-    cameraTarget.z = THREE.MathUtils.clamp(
-        cameraTarget.z, -48, 48
-    );
+cameraTarget.z = THREE.MathUtils.clamp(
+    cameraTarget.z,
+    -WORLD_LIMIT + 8,
+    WORLD_LIMIT - 8
+);
 
     updateCamera();
 }
@@ -2456,6 +2521,16 @@ function initCityWorld() {
         return;
     }
 
+const city = window.getCurrentCity?.();
+
+const dimension = Number(city?.mapDimension) || 60;
+
+WORLD_LIMIT = Math.max(
+    60,
+    Math.round(dimension * 1.1)
+);
+
+WORLD_SIZE = WORLD_LIMIT * 2;
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9ec9d9);
     scene.fog = new THREE.Fog(0x9ec9d9, 90, 180);
