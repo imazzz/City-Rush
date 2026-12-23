@@ -115,7 +115,7 @@ function createCity() {
         money: difficultyInput.value === "easy" ? 75000 :
                difficultyInput.value === "hard" ? 30000 : 50000,
 
-        population: 0,
+        population: 5,
 
         happiness: 100,
 
@@ -152,7 +152,7 @@ created: new Date().toISOString()
 
 function openCity() {
 
-    if (!currentCity) return;
+    window.PopulationSystem?.ensure(currentCity);
 
     if (!Array.isArray(currentCity.buildings)) {
         currentCity.buildings = [];
@@ -185,8 +185,9 @@ updateResourceDisplay();
     showScreen("game-screen");
 
     requestAnimationFrame(() => {
-        initCityWorld();
-    });
+    initCityWorld();
+    window.refreshPopulationVisuals?.();
+});
 
 }
 
@@ -199,8 +200,7 @@ function updateCityStats() {
     document.getElementById("money-display").textContent =
         currentCity.money.toLocaleString("es-ES") + " €";
 
-    document.getElementById("population-display").textContent =
-        currentCity.population.toLocaleString("es-ES");
+    window.PopulationSystem?.updateDisplay(currentCity);
 
     document.getElementById("happiness-display").textContent =
         currentCity.happiness + "%";
