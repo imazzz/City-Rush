@@ -249,7 +249,10 @@
                 <span>🍎</span>
                 <strong id="food-display">50</strong>
             </div>
-            
+            <div class="city-stat">
+    <span>🌿</span>
+    <strong id="fiber-display">15</strong>
+</div>
             <button class="header-button" onclick="saveGame()">
                 💾 Guardar
             </button>
@@ -299,7 +302,27 @@
             onclick="selectBuildTool('gathering')">
         🪵 <span>Zona de trabajo</span>
     </button>
+<div class="build-category-title">RECOLECTAR RECURSOS</div>
 
+<button class="build-button resource-button"
+        onclick="collectResource('wood')">
+    🌲 <span>Recoger madera (+10)</span>
+</button>
+
+<button class="build-button resource-button"
+        onclick="collectResource('stone')">
+    🪨 <span>Recoger piedra (+6)</span>
+</button>
+
+<button class="build-button resource-button"
+        onclick="collectResource('food')">
+    🍎 <span>Recolectar comida (+10)</span>
+</button>
+
+<button class="build-button resource-button"
+        onclick="collectResource('fiber')">
+    🌿 <span>Recoger fibras (+6)</span>
+</button>
     <div class="sidebar-bottom">
         <span>ERA ACTUAL</span>
         <strong>PALEOLÍTICO</strong>
