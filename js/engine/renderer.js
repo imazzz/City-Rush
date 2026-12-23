@@ -33,7 +33,8 @@ const WORLD_LIMIT = 56;
 const objects = [];
 const treeMeshes = [];
 const waterObjects = [];
-
+const villagers = [];
+let lastAnimationTime = 0;
 const materials = {
     grass: new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -385,6 +386,227 @@ function createCamp() {
     createHut(5, -3, 0.9);
     createHut(2, 6, 0.85);
 }
+
+/* =========================================
+   HABITANTES DEL CAMPAMENTO
+========================================= */
+
+function refreshVillagers() {
+
+    if (!scene) return;
+
+    // Retirar los habitantes anteriores.
+    villagers.forEach(villager => {
+        scene.remove(villager);
+    });
+
+    villagers.length = 0;
+
+    const city = window.getCurrentCity?.();
+
+    const population = Math.min(
+        18,
+        Math.max(0, Number(city?.population) || 0)
+    );
+
+    const skinMaterial = new THREE.MeshStandardMaterial({
+        color: 0xb9825b,
+        roughness: 1
+    });
+
+    const hairMaterial = new THREE.MeshStandardMaterial({
+        color: 0x35271f,
+        roughness: 1
+    });
+
+    const trousersMaterial = new THREE.MeshStandardMaterial({
+        color: 0x514638,
+        roughness: 1
+    });
+
+    const tunicColors = [
+        0x987044,
+        0x796044,
+        0x9b865d,
+        0x665b43,
+        0xa07850
+    ];
+
+    for (let i = 0; i < population; i++) {
+
+        const person = new THREE.Group();
+
+        const tunicMaterial = new THREE.MeshStandardMaterial({
+            color: tunicColors[i % tunicColors.length],
+            roughness: 1
+        });
+
+        // Cuerpo
+        const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(
+                0.22, 0.29, 0.78, 7
+            ),
+            tunicMaterial
+        );
+
+        body.position.y = 1.05;
+        person.add(body);
+
+        // Cabeza
+        const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.23, 8, 6),
+            skinMaterial
+        );
+
+        head.position.y = 1.62;
+        person.add(head);
+
+        // Cabello
+        const hair = new THREE.Mesh(
+            new THREE.SphereGeometry(0.235, 8, 5),
+            hairMaterial
+        );
+
+        hair.scale.set(1, 0.55, 1);
+        hair.position.y = 1.76;
+        person.add(hair);
+
+        // Piernas
+        const legs = [];
+
+        for (let side = 0; side < 2; side++) {
+
+            const leg = new THREE.Mesh(
+                new THREE.CylinderGeometry(
+                    0.085, 0.1, 0.48, 6
+                ),
+                trousersMaterial
+            );
+
+            leg.position.set(
+                side === 0 ? -0.12 : 0.12,
+                0.38,
+                0
+            );
+
+            person.add(leg);
+            legs.push(leg);
+        }
+
+        // Brazos
+        const arms = [];
+
+        for (let side = 0; side < 2; side++) {
+
+            const arm = new THREE.Mesh(
+                new THREE.CylinderGeometry(
+                    0.07, 0.085, 0.52, 6
+                ),
+                tunicMaterial
+            );
+
+            arm.position.set(
+                side === 0 ? -0.28 : 0.28,
+                1.12,
+                0
+            );
+
+            arm.rotation.z = side === 0 ? -0.18 : 0.18;
+
+            person.add(arm);
+            arms.push(arm);
+        }
+
+        person.traverse(object => {
+            if (object.isMesh) {
+                object.castShadow = true;
+                object.receiveShadow = true;
+            }
+        });
+
+        // Distribuir habitantes alrededor del campamento.
+        const angle = (i / Math.max(1, population)) *
+            Math.PI * 2;
+
+        const radius = 3.5 + Math.random() * 3;
+
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius;
+
+        person.position.set(
+            x,
+            terrainHeight(x, z),
+            z
+        );
+
+        person.userData = {
+            targetX: (Math.random() - 0.5) * 12,
+            targetZ: (Math.random() - 0.5) * 12,
+            speed: 0.7 + Math.random() * 0.35,
+            phase: Math.random() * Math.PI * 2,
+            legs,
+            arms
+        };
+
+        scene.add(person);
+        villagers.push(person);
+    }
+}
+
+
+// Movimiento de los habitantes.
+function updateVillagers(delta, time) {
+
+    villagers.forEach(person => {
+
+        const data = person.userData;
+
+        const dx = data.targetX - person.position.x;
+        const dz = data.targetZ - person.position.z;
+
+        const distance = Math.sqrt(dx * dx + dz * dz);
+
+        if (distance < 0.4) {
+
+            data.targetX = (Math.random() - 0.5) * 14;
+            data.targetZ = (Math.random() - 0.5) * 14;
+
+        } else {
+
+            const movement = Math.min(
+                data.speed * delta,
+                distance
+            );
+
+            person.position.x +=
+                (dx / distance) * movement;
+
+            person.position.z +=
+                (dz / distance) * movement;
+
+            person.rotation.y = Math.atan2(dx, dz);
+        }
+
+        person.position.y = terrainHeight(
+            person.position.x,
+            person.position.z
+        );
+
+        const walking = Math.sin(
+            time * 0.009 + data.phase
+        ) * 0.35;
+
+        data.legs[0].rotation.x = walking;
+        data.legs[1].rotation.x = -walking;
+
+        data.arms[0].rotation.x = -walking * 0.6;
+        data.arms[1].rotation.x = walking * 0.6;
+    });
+}
+
+
+// Permite actualizar los habitantes desde main.js.
+window.refreshPopulationVisuals = refreshVillagers;
 
 /* =========================================
    ILUMINACIÓN
@@ -780,7 +1002,7 @@ function placeBuilding(x, z) {
     });
 
     window.refreshCitySave?.();
-
+    window.updatePopulationDisplay?.();
     window.showNotification?.(
         definition.name + " construido."
     );
@@ -812,6 +1034,7 @@ function loadBuildings() {
         scene.add(group);
         objects.push(group);
     });
+      window.updatePopulationDisplay?.();
 }
 
 /* =========================================
@@ -1122,7 +1345,13 @@ function resizeWorld() {
 
 function animate(time) {
     if (!renderer || !scene || !camera) return;
+const delta = lastAnimationTime
+    ? Math.min((time - lastAnimationTime) / 1000, 0.05)
+    : 0;
 
+lastAnimationTime = time;
+
+updateVillagers(delta, time);
     if (fire && fireLight) {
         fire.scale.y = 1 + Math.sin(time * 0.008) * 0.08;
         fireLight.intensity = 2.7 + Math.sin(time * 0.01) * 0.35;
