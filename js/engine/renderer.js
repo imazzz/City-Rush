@@ -154,22 +154,71 @@ const BUILDINGS = {
    TERRENO
 ========================================= */
 
+
 function terrainHeight(x, z) {
 
-    const distance = Math.sqrt(x * x + z * z);
+    const distance = Math.sqrt(
+        x * x + z * z
+    );
 
-    // Relieve natural de colinas y valles.
+    // Ruido natural de distintas escalas.
+    const broadNoise =
+        Math.sin(x * 0.035) *
+        Math.cos(z * 0.041) * 1.6;
+
+    const mediumNoise =
+        Math.sin((x + z) * 0.085) * 0.65 +
+        Math.cos((x - z) * 0.072) * 0.55;
+
+    const fineNoise =
+        Math.sin(x * 0.21 + z * 0.13) *
+        Math.cos(z * 0.19 - x * 0.08) * 0.22;
+
+    // Colinas y ondulaciones.
     const hills =
-        Math.sin(x * 0.075) * Math.cos(z * 0.08) * 1.2 +
+        Math.sin(x * 0.075) *
+        Math.cos(z * 0.08) * 1.2 +
         Math.sin((x + z) * 0.045) * 1.5 +
-        Math.cos((x - z) * 0.06) * 0.8;
+        Math.cos((x - z) * 0.06) * 0.8 +
+        broadNoise +
+        mediumNoise +
+        fineNoise;
 
-    // Grandes formaciones montañosas.
+    // Grandes cadenas montañosas.
     const mountainRanges = [
-        { x: -48, z: 42, radius: 25, height: 13 },
-        { x: 48, z: 48, radius: 27, height: 16 },
-        { x: -55, z: -48, radius: 22, height: 12 },
-        { x: 55, z: -45, radius: 24, height: 14 }
+
+        {
+            x: -48,
+            z: 42,
+            radius: 25,
+            height: 13,
+            direction: 0.8
+        },
+
+        {
+            x: 48,
+            z: 48,
+            radius: 27,
+            height: 16,
+            direction: 1.4
+        },
+
+        {
+            x: -55,
+            z: -48,
+            radius: 22,
+            height: 12,
+            direction: 0.5
+        },
+
+        {
+            x: 55,
+            z: -45,
+            radius: 24,
+            height: 14,
+            direction: 1.1
+        }
+
     ];
 
     let mountains = 0;
@@ -179,21 +228,69 @@ function terrainHeight(x, z) {
         const dx = x - mountain.x;
         const dz = z - mountain.z;
 
-        const d = Math.sqrt(dx * dx + dz * dz);
-
-        const influence = Math.exp(
-            -(d * d) / (mountain.radius * mountain.radius)
+        const distanceToMountain = Math.sqrt(
+            dx * dx + dz * dz
         );
 
-        const ridges =
-            Math.abs(
-                Math.sin(x * 0.11 + z * 0.07) *
-                Math.cos(z * 0.09)
-            );
+        const influence = Math.exp(
+            -(distanceToMountain * distanceToMountain) /
+            (mountain.radius * mountain.radius)
+        );
 
-        mountains += influence * mountain.height *
-            (0.65 + ridges * 0.35);
+        // Crestas irregulares.
+        const ridgeNoise = Math.abs(
+            Math.sin(
+                x * 0.11 +
+                z * 0.07 +
+                mountain.direction
+            ) *
+            Math.cos(
+                z * 0.09 -
+                x * 0.045
+            )
+        );
+
+        const ridgeShape =
+            0.55 +
+            Math.pow(ridgeNoise, 1.5) * 0.65;
+
+        // Variaciones de erosión.
+        const erosion =
+            Math.sin(x * 0.17 + z * 0.12) *
+            Math.cos(z * 0.14) * 0.35;
+
+        mountains +=
+            influence *
+            mountain.height *
+            ridgeShape +
+            influence * erosion;
+
     });
+
+    // Valles amplios entre las montañas.
+    const valleyOne = Math.exp(
+        -(
+            Math.pow((x + 5) / 34, 2) +
+            Math.pow((z - 4) / 25, 2)
+        )
+    ) * 1.3;
+
+    const valleyTwo = Math.exp(
+        -(
+            Math.pow((x - 3) / 28, 2) +
+            Math.pow((z + 38) / 18, 2)
+        )
+    ) * 0.75;
+
+    // Depresión natural del río.
+    const riverDistance = Math.abs(
+        z + 15 + Math.sin(x * 0.08) * 4
+    );
+
+    const riverBasin =
+        Math.exp(
+            -(riverDistance * riverDistance) / 42
+        ) * 0.75;
 
     // Cuenca del lago existente.
     const lakeDistance = Math.sqrt(
@@ -201,17 +298,37 @@ function terrainHeight(x, z) {
         Math.pow((z - 29) / 12, 2)
     );
 
-    const t = Math.min(lakeDistance, 1);
-    const smooth = t * t * (3 - 2 * t);
+    const lakeT = Math.min(
+        lakeDistance,
+        1
+    );
 
-    const lakeBasin = 1.65 * (1 - smooth);
+    const lakeSmooth =
+        lakeT * lakeT *
+        (3 - 2 * lakeT);
+
+    const lakeBasin =
+        1.65 * (1 - lakeSmooth);
+
+    // Mantener relativamente estable el campamento.
+    const settlementFactor = Math.min(
+        distance / 18,
+        1
+    );
+
+    const naturalRelief =
+        hills * settlementFactor;
 
     return (
-        hills * Math.min(distance / 18, 1) +
+        naturalRelief +
         mountains -
+        valleyOne -
+        valleyTwo -
+        riverBasin -
         lakeBasin
     );
 }
+
 
 
 function createTerrain() {
