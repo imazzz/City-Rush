@@ -4526,10 +4526,14 @@ updateWindVegetation(time);
     }
 
     waterObjects.forEach((water, index) => {
-        water.position.y =
-            (index === 0 ? -0.15 : -0.05) +
-            Math.sin(time * 0.0015 + index) * 0.035;
-    });
+
+    const baseY = water.userData.baseY ?? 0;
+
+    water.position.y =
+        baseY +
+        Math.sin(time * 0.0015 + index) * 0.018;
+
+});
 
     renderer.render(scene, camera);
 }
