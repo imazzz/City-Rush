@@ -53,6 +53,10 @@ let lastAnimationTime = 0;
 const wildAnimals = [];
 const wildlifeGroups = [];
 const foodPatches = [];
+// SISTEMA DE RECOLECCIÓN DEL MODO HABITANTE
+let residentTask = null;
+let residentTaskTimer = 0;
+
 const materials = {
     grass: new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -1600,14 +1604,14 @@ function createRocks() {
 
             // Datos preparados para la futura recolección.
             rock.mesh.userData.resourceNodes.push({
-                instanceId: index,
-                x,
-                z,
-                amount: Math.round(
-                    2 + Math.random() * 5
-                ),
-                depleted: false
-            });
+    instanceId: index,
+    x,
+    z,
+    amount: Math.round(2 + Math.random() * 5),
+    maxAmount: 7,
+    depleted: false,
+    resourceType: "stone"
+});
         }
 
         placedClusters++;
@@ -1967,6 +1971,8 @@ function exitResidentMode() {
 
     activeGameMode = "civilization";
     controlledVillager = null;
+    residentTask = null;
+    residentTaskTimer = 0;
 
     Object.keys(movementKeys).forEach(key => {
         movementKeys[key] = false;
@@ -2012,7 +2018,103 @@ function exitResidentMode() {
 window.enterResidentMode = enterResidentMode;
 window.exitResidentMode = exitResidentMode;
 
+function startResidentGathering(resource) {
+    if (!controlledVillager || !resource) return;
 
+    if (resource.depleted || resource.amount <= 0) {
+        window.showNotification?.("Este recurso está agotado.");
+        return;
+    }
+
+    residentTask = resource;
+    residentTaskTimer = 0;
+
+    window.showNotification?.(
+        "El habitante se dirige al recurso."
+    );
+}
+
+function updateResidentGathering(delta) {
+    if (
+        activeGameMode !== "resident" ||
+        !controlledVillager ||
+        !residentTask
+    ) return;
+
+    const person = controlledVillager;
+    const task = residentTask;
+
+    if (task.depleted || task.amount <= 0) {
+        residentTask = null;
+        return;
+    }
+
+    const dx = task.x - person.position.x;
+    const dz = task.z - person.position.z;
+    const distance = Math.hypot(dx, dz);
+
+    if (distance > 1.8) {
+        const step = Math.min(3.2 * delta, distance - 1.5);
+
+        person.position.x += dx / distance * step;
+        person.position.z += dz / distance * step;
+
+        person.position.y = terrainHeight(
+            person.position.x,
+            person.position.z
+        );
+
+        person.rotation.y = Math.atan2(dx, dz);
+        updateCamera();
+        return;
+    }
+
+    residentTaskTimer += delta;
+
+    if (residentTaskTimer < 2.5) {
+        const working = Math.sin(residentTaskTimer * 12) * 0.25;
+
+        person.userData.arms[0].rotation.x = -1 + working;
+        person.userData.arms[1].rotation.x = -1 - working;
+        return;
+    }
+
+    const collected = Math.min(
+        3,
+        Math.floor(task.amount)
+    );
+
+    if (collected <= 0) {
+        residentTask = null;
+        return;
+    }
+
+    task.amount -= collected;
+
+    if (task.amount <= 0) {
+        task.amount = 0;
+        task.depleted = true;
+
+        if (task.mesh) {
+            task.mesh.visible = false;
+        }
+    }
+
+    window.collectResource?.(
+        task.resourceType
+    );
+
+    residentTaskTimer = 0;
+    residentTask = null;
+
+    person.userData.arms[0].rotation.x = 0;
+    person.userData.arms[1].rotation.x = 0;
+
+    window.showNotification?.(
+        "¡Has recolectado " + collected +
+        (task.resourceType === "stone" ? " piedras!" : " unidades de alimento!")
+    );
+}
 // Movimiento directo del habitante.
 function updateControlledVillager(delta, time) {
 
@@ -2510,13 +2612,16 @@ function createFoodPatch(x, z, type) {
     scene.add(patch);
 
     const foodPatch = {
-        x,
-        z,
-        type,
-        amount: 25 + Math.random() * 15,
-        maxAmount: 40,
-        mesh: patch
-    };
+    x,
+    z,
+    type,
+    resourceType: "food",
+    amount: 25 + Math.random() * 15,
+    maxAmount: 40,
+    mesh: patch
+};
+
+patch.userData.resourcePatch = foodPatch;
 
     foodPatches.push(foodPatch);
 
@@ -3825,6 +3930,55 @@ function handleWorldClick(event) {
 /* =========================================
    CONTROLES
 ========================================= */
+function handleResidentWorldClick(event) {
+    if (!camera || !scene || !controlledVillager) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+
+    const hits = raycaster.intersectObjects(scene.children, true);
+
+    for (const hit of hits) {
+        const object = hit.object;
+
+        // Zonas de alimento.
+        let parent = object;
+
+        while (parent) {
+            if (parent.userData?.resourcePatch) {
+                const patch = parent.userData.resourcePatch;
+
+                if (patch.amount > 0) {
+                    startResidentGathering(patch);
+                }
+
+                return;
+            }
+
+            parent = parent.parent;
+        }
+
+        // Piedras de los grupos InstancedMesh.
+        if (
+            object.isInstancedMesh &&
+            object.userData.resourceType === "stone" &&
+            hit.instanceId !== undefined
+        ) {
+            const node = object.userData.resourceNodes?.find(
+                item => item.instanceId === hit.instanceId
+            );
+
+            if (node && !node.depleted && node.amount > 0) {
+                startResidentGathering(node);
+                return;
+            }
+        }
+    }
+}
 
 function setupControls() {
     if (canvas.dataset.controlsReady === "true") return;
@@ -3850,6 +4004,11 @@ function setupControls() {
     });
 
     canvas.addEventListener("pointerup", event => {
+       if (activeGameMode === "resident") {
+    handleResidentWorldClick(event);
+    return;
+}
+       
         if (!dragging) return;
 
         const dx = event.clientX - pointerStart.x;
@@ -4022,9 +4181,11 @@ const delta = lastAnimationTime
 lastAnimationTime = time;
 
 updateControlledVillager(delta, time);
+updateResidentGathering(delta);
 updateVillagers(delta, time);
 updateWildlife(delta, time);
 updateWindVegetation(time);
+   
     if (fire && fireLight) {
         fire.scale.y = 1 + Math.sin(time * 0.008) * 0.08;
         fireLight.intensity = 2.7 + Math.sin(time * 0.01) * 0.35;
