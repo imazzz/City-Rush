@@ -31,7 +31,10 @@ export class WorldStream {
             16,
             Number(options.chunkSize) || 64
         );
-
+     
+this.originX = Number(options.originX) || 0;
+this.originZ = Number(options.originZ) || 0;
+     
         this.viewRadius = Math.max(
             1,
             Number(options.viewRadius) || 2
@@ -78,12 +81,17 @@ export class WorldStream {
 
     worldToChunk(x, z) {
 
-        return {
-            x: Math.floor(x / this.chunkSize),
-            z: Math.floor(z / this.chunkSize)
-        };
+    return {
+        x: Math.floor(
+            (x - this.originX) / this.chunkSize
+        ),
 
-    }
+        z: Math.floor(
+            (z - this.originZ) / this.chunkSize
+        )
+    };
+
+}
 
     getChunkKey(chunkX, chunkZ) {
 
@@ -93,18 +101,23 @@ export class WorldStream {
 
     getChunkCoordinates(chunkX, chunkZ) {
 
-        return {
-            x: chunkX * this.chunkSize,
-            z: chunkZ * this.chunkSize,
-            centerX:
-                chunkX * this.chunkSize +
-                this.chunkSize / 2,
-            centerZ:
-                chunkZ * this.chunkSize +
-                this.chunkSize / 2
-        };
+    return {
+        x: this.originX + chunkX * this.chunkSize,
 
-    }
+        z: this.originZ + chunkZ * this.chunkSize,
+
+        centerX:
+            this.originX +
+            chunkX * this.chunkSize +
+            this.chunkSize / 2,
+
+        centerZ:
+            this.originZ +
+            chunkZ * this.chunkSize +
+            this.chunkSize / 2
+    };
+
+}
 
     getChunkAt(x, z) {
 
