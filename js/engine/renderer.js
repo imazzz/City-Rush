@@ -1,7 +1,7 @@
 
 import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-
+import { createTerrainChunk } from "./terrain-chunks.js";
 /* =========================================
    CITY RUSH - MUNDO Y CONSTRUCCIÓN
 ========================================= */
@@ -213,71 +213,65 @@ function terrainHeight(x, z) {
     );
 }
 
+
 function createTerrain() {
 
-    const segments = Math.min(
-        220,
-        Math.round(WORLD_SIZE * 1.5)
+    terrain = new THREE.Group();
+
+    terrain.name = "CITY_RUSH_TERRAIN";
+
+    const chunkSize = 64;
+
+    const chunksPerSide = Math.ceil(
+        WORLD_SIZE / chunkSize
     );
 
-    const geometry = new THREE.PlaneGeometry(
-        WORLD_SIZE,
-        WORLD_SIZE,
-        segments,
-        segments
-    );
+    for (let xIndex = 0; xIndex < chunksPerSide; xIndex++) {
 
-    geometry.rotateX(-Math.PI / 2);
+        for (let zIndex = 0; zIndex < chunksPerSide; zIndex++) {
 
-    const positions = geometry.attributes.position;
-    const colors = [];
+            const chunkX =
+                -WORLD_LIMIT + xIndex * chunkSize;
 
-    for (let i = 0; i < positions.count; i++) {
+            const chunkZ =
+                -WORLD_LIMIT + zIndex * chunkSize;
 
-        const x = positions.getX(i);
-        const z = positions.getZ(i);
+            const chunk = createTerrainChunk({
 
-        const height = terrainHeight(x, z);
+                THREE,
 
-        positions.setY(i, height);
+                terrainHeight,
 
-        const variation =
-            Math.sin(x * 0.4) * Math.cos(z * 0.35);
+                material: materials.grass,
 
-        let color;
+                x: chunkX,
 
-        if (height > 11) {
-            color = new THREE.Color(0x929783);
-        } else if (height > 7) {
-            color = new THREE.Color(0x858879);
-        } else if (height > 3) {
-            color = new THREE.Color(0x78966a);
-        } else if (variation > 0.65) {
-            color = new THREE.Color(0x72965b);
-        } else if (variation < -0.65) {
-            color = new THREE.Color(0x477b49);
-        } else {
-            color = new THREE.Color(0x5c9655);
+                z: chunkZ,
+
+                size: chunkSize,
+
+                segments: 96
+
+            });
+
+            terrain.add(chunk);
+
         }
 
-        colors.push(color.r, color.g, color.b);
     }
 
-    geometry.attributes.position.needsUpdate = true;
-
-    geometry.setAttribute(
-        "color",
-        new THREE.Float32BufferAttribute(colors, 3)
-    );
-
-    geometry.computeVertexNormals();
-
-    terrain = new THREE.Mesh(geometry, materials.grass);
-    terrain.receiveShadow = true;
     terrain.userData.isTerrain = true;
+    terrain.userData.isTerrainGroup = true;
 
     scene.add(terrain);
+
+    console.log(
+        "CITY RUSH: terreno dividido en",
+        terrain.children.length,
+        "regiones."
+    );
 }
+
 
 /* =========================================
    RÍO Y LAGO
@@ -3458,8 +3452,11 @@ function getGroundPoint(event) {
 
     raycaster.setFromCamera(pointer, camera);
 
-    const hits = raycaster.intersectObject(terrain, false);
-
+const hits = raycaster.intersectObjects(
+    terrain.children,
+    false
+);
+   
     return hits.length ? hits[0].point : null;
 }
 
