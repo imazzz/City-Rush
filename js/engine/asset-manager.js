@@ -4,16 +4,24 @@ import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 /*
 =========================================================
- CITY RUSH — ASSET MANAGER
- Sistema de carga de modelos 3D GLB / GLTF.
+ CITY RUSH — ADVANCED ASSET MANAGER
+ Sistema de modelos GLB / GLTF y materiales PBR.
+ B.4.1.1
 =========================================================
 */
 
-export function createAssetManager() {
+export function createAssetManager(options = {}) {
 
     const loader = new GLTFLoader();
-
     const modelCache = new Map();
+
+    const maxAnisotropy = Math.max(
+        1,
+        Math.min(
+            16,
+            Number(options.maxAnisotropy) || 4
+        )
+    );
 
     let loadedModels = 0;
     let failedModels = 0;
@@ -53,35 +61,89 @@ export function createAssetManager() {
         return promise;
     }
 
-    async function loadModel(url, options = {}) {
+    function prepareTexture(texture, colorTexture = false) {
 
-        if (!url || typeof url !== "string") {
-            throw new Error(
-                "CITY RUSH: URL de modelo no válida."
+        if (!texture || !texture.isTexture) {
+            return;
+        }
+
+        if (colorTexture) {
+            texture.colorSpace = "srgb";
+        }
+
+        texture.anisotropy = Math.min(
+            maxAnisotropy,
+            texture.anisotropy || maxAnisotropy
+        );
+
+        texture.needsUpdate = true;
+    }
+
+    function prepareMaterial(material) {
+
+        if (!material) return;
+
+        // Texturas que representan color visible.
+        prepareTexture(material.map, true);
+        prepareTexture(material.emissiveMap, true);
+
+        // Texturas de datos físicos.
+        prepareTexture(material.normalMap);
+        prepareTexture(material.roughnessMap);
+        prepareTexture(material.metalnessMap);
+        prepareTexture(material.aoMap);
+        prepareTexture(material.bumpMap);
+        prepareTexture(material.displacementMap);
+        prepareTexture(material.alphaMap);
+
+        // Conservar los valores PBR originales del modelo.
+        if (Number.isFinite(material.roughness)) {
+            material.roughness = Math.max(
+                0,
+                Math.min(1, material.roughness)
             );
         }
 
-        const gltf = await loadSource(url);
+        if (Number.isFinite(material.metalness)) {
+            material.metalness = Math.max(
+                0,
+                Math.min(1, material.metalness)
+            );
+        }
 
-        // Clonar correctamente también modelos animados.
-        const model = cloneSkeleton(gltf.scene);
+        material.needsUpdate = true;
+    }
 
-        model.name =
-            options.name ||
-            model.name ||
-            "CITY_RUSH_MODEL";
+    function prepareModel(model, options = {}) {
 
-        // Sombras y preparación de las mallas.
         model.traverse(object => {
 
             if (!object.isMesh) return;
 
-            object.castShadow = true;
-            object.receiveShadow = true;
+            object.castShadow =
+                options.castShadow !== false;
+
+            object.receiveShadow =
+                options.receiveShadow !== false;
+
+            if (Array.isArray(object.material)) {
+
+                object.material.forEach(prepareMaterial);
+
+            } else {
+
+                prepareMaterial(object.material);
+
+            }
 
         });
 
-        // Escala.
+        return model;
+    }
+
+    function applyTransform(model, options = {}) {
+
+        // Escala inicial.
         if (Array.isArray(options.scale)) {
 
             model.scale.set(
@@ -120,14 +182,77 @@ export function createAssetManager() {
 
         }
 
-        // Conservar las animaciones originales.
-        model.userData.animations = gltf.animations || [];
+        // Ajustar opcionalmente la altura del modelo.
+        if (
+            Number.isFinite(options.fitHeight) &&
+            options.fitHeight > 0
+        ) {
+
+            model.updateMatrixWorld(true);
+
+            const bounds = new model.constructor().constructor;
+            const box = new model.userData.THREE.Box3();
+
+            box.setFromObject(model);
+
+            const currentHeight = box.max.y - box.min.y;
+
+            if (currentHeight > 0) {
+
+                const factor =
+                    options.fitHeight / currentHeight;
+
+                model.scale.multiplyScalar(factor);
+
+            }
+
+        }
+
+        model.updateMatrixWorld(true);
+
+        // Apoyar opcionalmente el modelo sobre el suelo.
+        if (options.groundToFloor === true) {
+
+            const box = new model.userData.THREE.Box3();
+
+            box.setFromObject(model);
+
+            model.position.y -= box.min.y;
+
+        }
+    }
+
+    async function loadModel(url, modelOptions = {}) {
+
+        if (!url || typeof url !== "string") {
+
+            throw new Error(
+                "CITY RUSH: URL de modelo no válida."
+            );
+
+        }
+
+        const gltf = await loadSource(url);
+
+        // Clonar también los esqueletos de personajes animados.
+        const model = cloneSkeleton(gltf.scene);
+
+        model.name =
+            modelOptions.name ||
+            model.name ||
+            "CITY_RUSH_MODEL";
+
+        prepareModel(model, modelOptions);
+
+        model.userData.animations =
+            gltf.animations || [];
 
         model.userData.sourceUrl = url;
 
-        // Añadirlo al escenario si se ha solicitado.
-        if (options.parent) {
-            options.parent.add(model);
+        applyTransform(model, modelOptions);
+
+        if (modelOptions.parent) {
+            modelOptions.parent.add(model);
         }
 
         loadedModels++;
@@ -148,15 +273,15 @@ export function createAssetManager() {
         return {
             cachedModels: modelCache.size,
             loadedInstances: loadedModels,
-            failedModels
+            failedModels,
+            maxAnisotropy
         };
 
     }
 
     function clearCache() {
 
-        // No se destruyen geometrías ni materiales:
-        // podrían estar compartidos por modelos activos.
+        // No destruir recursos que puedan seguir utilizándose.
         modelCache.clear();
 
     }
@@ -167,5 +292,4 @@ export function createAssetManager() {
         getStats,
         clearCache
     };
-
 }
