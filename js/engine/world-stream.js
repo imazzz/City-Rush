@@ -51,15 +51,21 @@ this.maxChunkZ = Number.isInteger(options.maxChunkZ)
     ? options.maxChunkZ
     : null;
      
-        this.viewRadius = Math.max(
-            1,
-            Number(options.viewRadius) || 2
-        );
+        this.viewRadius = Math.min(
+    6,
+    Math.max(
+        1,
+        Math.floor(Number(options.viewRadius) || 2)
+    )
+);
 
-        this.unloadMargin = Math.max(
-            0,
-            Number(options.unloadMargin) || 1
-        );
+        this.unloadMargin = Math.min(
+    8,
+    Math.max(
+        0,
+        Math.floor(Number(options.unloadMargin) || 1)
+    )
+);
 
         this.createChunk =
             typeof options.createChunk === "function"
@@ -473,14 +479,17 @@ if (!this.isChunkInBounds(chunkX, chunkZ)) {
 
     setViewRadius(radius) {
 
-        this.viewRadius = Math.max(
+    this.viewRadius = Math.min(
+        6,
+        Math.max(
             1,
             Math.floor(Number(radius) || 1)
-        );
+        )
+    );
 
-        this.lastCenter = null;
+    this.lastCenter = null;
 
-    }
+}
 
     setChunkSize(size) {
 
