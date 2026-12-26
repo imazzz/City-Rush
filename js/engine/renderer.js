@@ -306,33 +306,117 @@ function createWater() {
    BOSQUES
 ========================================= */
 
+
 function createForests() {
-    
-   const count = Math.round(
-    220 * Math.pow(WORLD_LIMIT / 56, 2)
-);
+
+    const count = Math.min(
+        700,
+        Math.round(
+            260 * Math.pow(WORLD_LIMIT / 56, 2)
+        )
+    );
 
     const trunkGeometry = new THREE.CylinderGeometry(
-        0.16, 0.25, 1.6, 6
+        0.13, 0.24, 2.1, 7
     );
 
-    const crownGeometry = new THREE.ConeGeometry(
-        1.05, 2.7, 7
+    // Geometrías diferentes para cada especie.
+    const oakGeometry = new THREE.IcosahedronGeometry(
+        1.35, 2
     );
 
-    const trunks = new THREE.InstancedMesh(
-        trunkGeometry, materials.trunk, count
+    const pineGeometry = new THREE.ConeGeometry(
+        1.25, 4.0, 9
     );
 
-    const crowns = new THREE.InstancedMesh(
-        crownGeometry, materials.leaves, count
+    const birchGeometry = new THREE.SphereGeometry(
+        1.0, 10, 8
     );
 
-        const dummy = new THREE.Object3D();
-    let index = 0;
-    let attempts = 0;
+    // Dar una silueta más vertical al abedul.
+    birchGeometry.scale(0.85, 1.35, 0.85);
 
-    // Calcular el recorrido real del río.
+    const treeTypes = [
+        {
+            name: "roble",
+            geometry: oakGeometry,
+            leaves: new THREE.MeshStandardMaterial({
+                color: 0x477d3d,
+                roughness: 1
+            }),
+            trunk: new THREE.MeshStandardMaterial({
+                color: 0x68452e,
+                roughness: 1
+            }),
+            crownHeight: 2.5,
+            crownScale: 1.0
+        },
+        {
+            name: "pino",
+            geometry: pineGeometry,
+            leaves: new THREE.MeshStandardMaterial({
+                color: 0x285b3b,
+                roughness: 1
+            }),
+            trunk: new THREE.MeshStandardMaterial({
+                color: 0x60432f,
+                roughness: 1
+            }),
+            crownHeight: 2.8,
+            crownScale: 0.9
+        },
+        {
+            name: "abedul",
+            geometry: birchGeometry,
+            leaves: new THREE.MeshStandardMaterial({
+                color: 0x72964b,
+                roughness: 1
+            }),
+            trunk: new THREE.MeshStandardMaterial({
+                color: 0xd1c8a9,
+                roughness: 1
+            }),
+            crownHeight: 2.7,
+            crownScale: 0.95
+        }
+    ];
+
+    const treeMeshesByType = treeTypes.map(type => {
+
+        const trunks = new THREE.InstancedMesh(
+            trunkGeometry,
+            type.trunk,
+            count
+        );
+
+        const crowns = new THREE.InstancedMesh(
+            type.geometry,
+            type.leaves,
+            count
+        );
+
+        trunks.castShadow = true;
+        trunks.receiveShadow = true;
+
+        crowns.castShadow = true;
+        crowns.receiveShadow = true;
+
+        scene.add(trunks, crowns);
+
+        treeMeshes.push(trunks, crowns);
+        windMeshes.push(crowns);
+
+        return {
+            type,
+            trunks,
+            crowns,
+            index: 0
+        };
+    });
+
+    const dummy = new THREE.Object3D();
+
+    // Recorrido del río para evitar plantar árboles dentro.
     const riverPoints = [
         new THREE.Vector3(-60, -0.3, -18),
         new THREE.Vector3(-35, -0.3, -12),
@@ -342,26 +426,45 @@ function createForests() {
         new THREE.Vector3(60, -0.3, -10)
     ];
 
-    const riverCurve = new THREE.CatmullRomCurve3(riverPoints);
+    const riverCurve = new THREE.CatmullRomCurve3(
+        riverPoints
+    );
+
     const riverSamples = riverCurve.getPoints(160);
 
-    while (index < count && attempts < count * 5) {
+    let placed = 0;
+    let attempts = 0;
+
+    while (
+        placed < count &&
+        attempts < count * 8
+    ) {
+
         attempts++;
 
-    const x = (Math.random() - 0.5) * WORLD_SIZE * 0.9;
-    const z = (Math.random() - 0.5) * WORLD_SIZE * 0.9;
+        const x =
+            (Math.random() - 0.5) * WORLD_SIZE * 0.9;
 
-                // Mantener despejada la zona central del campamento.
-        if (Math.sqrt(x * x + z * z) < 14) continue;
+        const z =
+            (Math.random() - 0.5) * WORLD_SIZE * 0.9;
 
-        // Evitar que los árboles invadan el río.
+        // Espacio libre alrededor del campamento.
+        if (Math.sqrt(x * x + z * z) < 14) {
+            continue;
+        }
+
+        // Evitar el río.
         let nearRiver = false;
 
         for (const point of riverSamples) {
+
             const dx = x - point.x;
             const dz = z - point.z;
 
-            if (dx * dx + dz * dz < 4.8 * 4.8) {
+            if (
+                dx * dx + dz * dz <
+                5.2 * 5.2
+            ) {
                 nearRiver = true;
                 break;
             }
@@ -369,7 +472,7 @@ function createForests() {
 
         if (nearRiver) continue;
 
-        // Evitar el lago y dejar espacio para las copas.
+        // Evitar el lago.
         const lakeDistance =
             Math.pow((x - 35) / 16.5, 2) +
             Math.pow((z - 29) / 11, 2);
@@ -377,30 +480,83 @@ function createForests() {
         if (lakeDistance < 1) continue;
 
         const height = terrainHeight(x, z);
-        const scale = 0.75 + Math.random() * 0.65;
 
-        dummy.position.set(x, height + 0.8 * scale, z);
-        dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
-        dummy.scale.setScalar(scale);
+        // Evitar las zonas más elevadas de las montañas.
+        if (height > 10) continue;
+
+        // Elegir una de las tres especies.
+        const typeIndex = Math.floor(
+            Math.random() * treeTypes.length
+        );
+
+        const tree = treeMeshesByType[typeIndex];
+
+        const index = tree.index++;
+
+        const scale = 0.75 + Math.random() * 0.75;
+        const rotation = Math.random() * Math.PI * 2;
+
+        // Tronco.
+        dummy.position.set(
+            x,
+            height + 1.05 * scale,
+            z
+        );
+
+        dummy.rotation.set(0, rotation, 0);
+
+        dummy.scale.set(
+            scale,
+            scale,
+            scale
+        );
+
         dummy.updateMatrix();
-        trunks.setMatrixAt(index, dummy.matrix);
 
-        dummy.position.set(x, height + 2.1 * scale, z);
-        dummy.updateMatrix();
-        crowns.setMatrixAt(index, dummy.matrix);
+        tree.trunks.setMatrixAt(
+            index,
+            dummy.matrix
+        );
 
-        index++;
+        // Copa.
+        const crownScale =
+            scale * tree.type.crownScale;
+
+        const crownY =
+            height + tree.type.crownHeight * scale;
+
+        addWindInstance(
+            tree.crowns,
+            index,
+            x,
+            crownY,
+            z,
+            crownScale,
+            rotation,
+            Math.random() * Math.PI * 2,
+            0.018
+        );
+
+        placed++;
     }
 
-    trunks.count = index;
-    crowns.count = index;
+    // Ajustar las cantidades reales.
+    treeMeshesByType.forEach(tree => {
 
-    trunks.castShadow = true;
-    crowns.castShadow = true;
+        tree.trunks.count = tree.index;
+        tree.crowns.count = tree.index;
 
-    scene.add(trunks, crowns);
-    treeMeshes.push(trunks, crowns);
+        tree.trunks.instanceMatrix.needsUpdate = true;
+        tree.crowns.instanceMatrix.needsUpdate = true;
+    });
+
+    console.log(
+        "CITY RUSH: bosques variados preparados.",
+        placed,
+        "árboles"
+    );
 }
+
 /* =========================================
    VEGETACIÓN NATURAL Y VIENTO
 ========================================= */
