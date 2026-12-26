@@ -246,45 +246,25 @@ export class WorldStream {
 
     disposeObject(object) {
 
-        if (!object) return;
+    if (!object) return;
 
-        if (object.parent) {
-            object.parent.remove(object);
+    if (object.parent) {
+        object.parent.remove(object);
+    }
+
+    // Liberar únicamente geometrías propias de la región.
+    // Los materiales y las texturas pueden estar compartidos
+    // con otros objetos del mundo.
+
+    object.traverse?.((child) => {
+
+        if (child.geometry) {
+            child.geometry.dispose();
         }
 
-        object.traverse?.((child) => {
+    });
 
-            if (child.geometry) {
-                child.geometry.dispose();
-            }
-
-            if (child.material) {
-
-                const materials = Array.isArray(
-                    child.material
-                )
-                    ? child.material
-                    : [child.material];
-
-                for (const material of materials) {
-
-                    for (const value of Object.values(material)) {
-
-                        if (value?.isTexture) {
-                            value.dispose();
-                        }
-
-                    }
-
-                    material.dispose();
-
-                }
-
-            }
-
-        });
-
-    }
+}
 
     /* ---------------------------------------------
        ACTUALIZACIÓN DEL MUNDO
