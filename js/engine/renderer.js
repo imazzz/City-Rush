@@ -405,28 +405,36 @@ function createTerrain() {
    RÍO Y LAGO
 ========================================= */
 
-
-function createWater() {
-
     // =========================================
     // RÍO: SUPERFICIE NATURAL ADAPTADA AL TERRENO
     // =========================================
 
-    const riverPoints = [
-        new THREE.Vector3(-60, 0, -18),
-        new THREE.Vector3(-35, 0, -12),
-        new THREE.Vector3(-15, 0, -18),
-        new THREE.Vector3(5, 0, -11),
-        new THREE.Vector3(25, 0, -17),
-        new THREE.Vector3(60, 0, -10)
-    ];
+function createWater() {
 
-    const riverCurve = new THREE.CatmullRomCurve3(
-        riverPoints
+    // =========================================
+    // MATERIAL DEL AGUA
+    // =========================================
+
+    const naturalWaterMaterial = new THREE.MeshStandardMaterial({
+        color: 0x397f91,
+        roughness: 0.28,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.90,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+
+    // =========================================
+    // RÍO: RECORRIDO DE EXTREMO A EXTREMO
+    // =========================================
+
+    const riverSegments = Math.max(
+        240,
+        Math.ceil(WORLD_LIMIT * 3)
     );
 
-    const riverSegments = 220;
-    const riverHalfWidth = 3.5;
+    const riverHalfWidth = 3.8;
 
     const riverVertices = [];
     const riverIndices = [];
@@ -435,36 +443,60 @@ function createWater() {
 
         const t = i / riverSegments;
 
-        const point = riverCurve.getPointAt(t);
-        const tangent = riverCurve.getTangentAt(t);
+        // Adaptar el recorrido al tamaño real del mapa.
+        const x =
+            -WORLD_LIMIT + 2 +
+            t * (WORLD_LIMIT * 2 - 4);
 
-        const perpendicularX = -tangent.z;
-        const perpendicularZ = tangent.x;
+        // Curvas naturales.
+        const z =
+            -15 + Math.sin(x * 0.08) * 4;
 
+        // Dirección aproximada del cauce.
+        const slope =
+            Math.cos(x * 0.08) * 0.32;
+
+        const directionLength = Math.sqrt(
+            1 + slope * slope
+        );
+
+        const perpendicularX =
+            -slope / directionLength;
+
+        const perpendicularZ =
+            1 / directionLength;
+
+        // Variar suavemente la anchura.
         const widthVariation =
             1 +
-            Math.sin(t * Math.PI * 8) * 0.10 +
-            Math.sin(t * Math.PI * 17) * 0.045;
+            Math.sin(t * Math.PI * 8) * 0.08 +
+            Math.sin(t * Math.PI * 17) * 0.035;
 
-        const width = riverHalfWidth * widthVariation;
+        const width =
+            riverHalfWidth * widthVariation;
 
-        const leftX = point.x + perpendicularX * width;
-        const leftZ = point.z + perpendicularZ * width;
+        const leftX =
+            x + perpendicularX * width;
 
-        const rightX = point.x - perpendicularX * width;
-        const rightZ = point.z - perpendicularZ * width;
+        const leftZ =
+            z + perpendicularZ * width;
 
-        const waterHeight =
-            terrainHeight(point.x, point.z) + 0.16;
+        const rightX =
+            x - perpendicularX * width;
+
+        const rightZ =
+            z - perpendicularZ * width;
+
+        // Cada orilla sigue la altura del terreno.
+        const leftY =
+            terrainHeight(leftX, leftZ) + 0.24;
+
+        const rightY =
+            terrainHeight(rightX, rightZ) + 0.24;
 
         riverVertices.push(
-            leftX,
-            waterHeight,
-            leftZ,
-
-            rightX,
-            waterHeight,
-            rightZ
+            leftX, leftY, leftZ,
+            rightX, rightY, rightZ
         );
 
         if (i < riverSegments) {
@@ -497,15 +529,73 @@ function createWater() {
 
     const river = new THREE.Mesh(
         riverGeometry,
-        materials.water
+        naturalWaterMaterial
     );
 
-    river.material.side = THREE.DoubleSide;
+    river.name = "CITY_RUSH_MAIN_RIVER";
+
+    river.position.y = 0;
+    river.userData.baseY = 0;
 
     river.receiveShadow = true;
 
     scene.add(river);
     waterObjects.push(river);
+
+
+    // =========================================
+    // LAGO: SUPERFICIE AMPLIA
+    // =========================================
+
+    const lakeX = 35;
+    const lakeZ = 29;
+
+    const lakeLevel = 0.88;
+
+    const lakeGeometry = new THREE.CircleGeometry(
+        10,
+        128
+    );
+
+    const lake = new THREE.Mesh(
+        lakeGeometry,
+        naturalWaterMaterial
+    );
+
+    lake.name = "CITY_RUSH_MAIN_LAKE";
+
+    lake.rotation.x = -Math.PI / 2;
+
+    lake.scale.set(
+        1.35,
+        0.8,
+        1
+    );
+
+    lake.position.set(
+        lakeX,
+        lakeLevel,
+        lakeZ
+    );
+
+    lake.userData.baseY = lakeLevel;
+
+    lake.receiveShadow = true;
+
+    scene.add(lake);
+    waterObjects.push(lake);
+
+    console.log(
+        "CITY RUSH: agua regenerada.",
+        "Río:",
+        -WORLD_LIMIT + 2,
+        "a",
+        WORLD_LIMIT - 2,
+        "Lago:",
+        lakeX,
+        lakeZ
+    );
+}
 
 
     // =========================================
