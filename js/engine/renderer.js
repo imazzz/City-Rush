@@ -1917,6 +1917,80 @@ function createRocks() {
     );
 }
 
+/* =========================================
+   PRIMER MODELO 3D REAL — ROCA POLY HAVEN
+========================================= */
+
+let realisticRockTest = null;
+
+async function loadRealisticRockTest() {
+
+    if (realisticRockTest || !assetManager || !assetLibrary) {
+        return;
+    }
+
+    const asset = assetLibrary.getAsset("rock_large");
+
+    if (!asset) {
+        console.warn("CITY RUSH: no se encontró la roca en la biblioteca.");
+        return;
+    }
+
+    // Posiciones de prueba alejadas del campamento.
+    const positions = [
+        [18, 18],
+        [22, 12],
+        [-18, 20],
+        [20, -20]
+    ];
+
+    const position = positions.find(([x, z]) =>
+        !isWaterPosition(x, z)
+    );
+
+    if (!position) {
+        console.warn("CITY RUSH: no se encontró una posición válida para la roca.");
+        return;
+    }
+
+    const [x, z] = position;
+
+    try {
+
+        const model = await assetManager.loadModel(
+            asset.path,
+            {
+                name: "CITY_RUSH_REALISTIC_ROCK",
+                scale: 8,
+                position: [x, 0, z],
+                rotation: [0, Math.random() * Math.PI * 2, 0],
+                groundToFloor: true,
+                castShadow: true,
+                receiveShadow: true,
+                parent: scene
+            }
+        );
+
+        // Ajustar la roca a la altura real del terreno.
+        model.position.y = terrainHeight(x, z);
+
+        realisticRockTest = model;
+
+        console.log(
+            "CITY RUSH: primera roca 3D real cargada correctamente.",
+            asset.path,
+            assetManager.getStats()
+        );
+
+    } catch (error) {
+
+        console.error(
+            "CITY RUSH: no se pudo cargar la primera roca real.",
+            error
+        );
+
+    }
+}
 
 /* =========================================
    CAMPAMENTO INICIAL
@@ -4575,6 +4649,9 @@ createFoodPatches();
 createRocks();
 createWildlife();
 createCamp();
+
+// Cargar una única roca 3D real de prueba.
+loadRealisticRockTest();
 
     placementMarker = createMarker();
 
