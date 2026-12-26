@@ -308,7 +308,7 @@ function terrainHeight(x, z) {
         (3 - 2 * lakeT);
 
     const lakeBasin =
-        1.65 * (1 - lakeSmooth);
+    5.8 * (1 - lakeSmooth);
 
     // Mantener relativamente estable el campamento.
     const settlementFactor = Math.min(
@@ -394,39 +394,157 @@ function createTerrain() {
    RÍO Y LAGO
 ========================================= */
 
+
 function createWater() {
+
+    // =========================================
+    // RÍO: SUPERFICIE NATURAL ADAPTADA AL TERRENO
+    // =========================================
+
     const riverPoints = [
-        new THREE.Vector3(-60, -0.3, -18),
-        new THREE.Vector3(-35, -0.3, -12),
-        new THREE.Vector3(-15, -0.3, -18),
-        new THREE.Vector3(5, -0.3, -11),
-        new THREE.Vector3(25, -0.3, -17),
-        new THREE.Vector3(60, -0.3, -10)
+        new THREE.Vector3(-60, 0, -18),
+        new THREE.Vector3(-35, 0, -12),
+        new THREE.Vector3(-15, 0, -18),
+        new THREE.Vector3(5, 0, -11),
+        new THREE.Vector3(25, 0, -17),
+        new THREE.Vector3(60, 0, -10)
     ];
 
-    const curve = new THREE.CatmullRomCurve3(riverPoints);
+    const riverCurve = new THREE.CatmullRomCurve3(
+        riverPoints
+    );
+
+    const riverSegments = 220;
+    const riverHalfWidth = 3.5;
+
+    const riverVertices = [];
+    const riverIndices = [];
+
+    for (let i = 0; i <= riverSegments; i++) {
+
+        const t = i / riverSegments;
+
+        const point = riverCurve.getPointAt(t);
+        const tangent = riverCurve.getTangentAt(t);
+
+        const perpendicularX = -tangent.z;
+        const perpendicularZ = tangent.x;
+
+        const widthVariation =
+            1 +
+            Math.sin(t * Math.PI * 8) * 0.10 +
+            Math.sin(t * Math.PI * 17) * 0.045;
+
+        const width = riverHalfWidth * widthVariation;
+
+        const leftX = point.x + perpendicularX * width;
+        const leftZ = point.z + perpendicularZ * width;
+
+        const rightX = point.x - perpendicularX * width;
+        const rightZ = point.z - perpendicularZ * width;
+
+        const waterHeight =
+            terrainHeight(point.x, point.z) + 0.16;
+
+        riverVertices.push(
+            leftX,
+            waterHeight,
+            leftZ,
+
+            rightX,
+            waterHeight,
+            rightZ
+        );
+
+        if (i < riverSegments) {
+
+            const a = i * 2;
+            const b = a + 1;
+            const c = a + 2;
+            const d = a + 3;
+
+            riverIndices.push(
+                a, b, c,
+                b, d, c
+            );
+        }
+    }
+
+    const riverGeometry = new THREE.BufferGeometry();
+
+    riverGeometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(
+            riverVertices,
+            3
+        )
+    );
+
+    riverGeometry.setIndex(riverIndices);
+
+    riverGeometry.computeVertexNormals();
 
     const river = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 100, 2.7, 12, false),
+        riverGeometry,
         materials.water
     );
 
-    river.position.y = -0.15;
+    river.material.side = THREE.DoubleSide;
+
+    river.receiveShadow = true;
+
     scene.add(river);
     waterObjects.push(river);
 
+
+    // =========================================
+    // LAGO: CUENCA Y SUPERFICIE RECUPERADAS
+    // =========================================
+
+    const lakeX = 35;
+    const lakeZ = 29;
+
+    const lakeLevel =
+        terrainHeight(lakeX, lakeZ) + 0.22;
+
+    const lakeGeometry = new THREE.CircleGeometry(
+        10,
+        96
+    );
+
     const lake = new THREE.Mesh(
-        new THREE.CircleGeometry(10, 48),
+        lakeGeometry,
         materials.water
     );
 
     lake.rotation.x = -Math.PI / 2;
-    lake.scale.set(1.35, 0.8, 1);
-    lake.position.set(35, -0.05, 29);
+
+    lake.scale.set(
+        1.35,
+        0.8,
+        1
+    );
+
+    lake.position.set(
+        lakeX,
+        lakeLevel,
+        lakeZ
+    );
+
+    lake.material.side = THREE.DoubleSide;
+
+    lake.receiveShadow = true;
 
     scene.add(lake);
     waterObjects.push(lake);
+
+    console.log(
+        "CITY RUSH: río y lago regenerados.",
+        "Nivel del lago:",
+        lakeLevel
+    );
 }
+
 
 /* =========================================
    BOSQUES
