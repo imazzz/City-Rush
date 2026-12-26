@@ -2,11 +2,14 @@
 import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createTerrainChunk } from "./terrain-chunks.js";
+import { createAssetManager } from "./asset-manager.js";
+
 /* =========================================
    CITY RUSH - MUNDO Y CONSTRUCCIÓN
 ========================================= */
 
 let scene, camera, renderer, canvas;
+let assetManager = null;
 let terrain, fire, fireLight;
 let worldInitialized = false;
 
@@ -4540,6 +4543,16 @@ WORLD_SIZE = WORLD_LIMIT * 2;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
+   
+   // SISTEMA DE MODELOS 3D
+assetManager = createAssetManager();
+
+// Acceso preparado para cargar modelos desde otros sistemas.
+window.CITY_RUSH_ASSETS = assetManager;
+
+console.log(
+    "CITY RUSH: sistema de modelos 3D preparado."
+);
 
 createLighting();
 createTerrain();
