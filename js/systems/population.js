@@ -821,6 +821,11 @@ window.PopulationSystem = {
                                 ${options.join("")}
                             </select>
                         </label>
+                        <button
+    class="control-resident-button"
+    onclick="enterResidentMode('${id}')">
+    🎮 Controlar habitante
+</button>
 
                     </div>
                 </article>
