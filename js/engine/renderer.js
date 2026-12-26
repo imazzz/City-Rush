@@ -22,6 +22,17 @@ let activeTool = "select";
 let selectedObject = null;
 let selectedMarker = null;
 let placementMarker = null;
+// MODOS DE JUEGO
+let activeGameMode = "civilization";
+let controlledVillager = null;
+let strategyCameraState = null;
+
+const movementKeys = {
+    w: false,
+    a: false,
+    s: false,
+    d: false
+};
 let buildRotation = 0;
 
 const raycaster = new THREE.Raycaster();
@@ -1733,6 +1744,10 @@ function refreshVillagers() {
         Math.max(0, Number(city?.population) || 0)
     );
 
+   const cityResidents = Array.isArray(city?.residents)
+    ? city.residents
+    : [];
+   
     const skinMaterial = new THREE.MeshStandardMaterial({
         color: 0xb9825b,
         roughness: 1
@@ -1864,13 +1879,15 @@ function refreshVillagers() {
         );
 
         person.userData = {
-            targetX: (Math.random() - 0.5) * 12,
-            targetZ: (Math.random() - 0.5) * 12,
-            speed: 0.7 + Math.random() * 0.35,
-            phase: Math.random() * Math.PI * 2,
-            legs,
-            arms
-        };
+    residentId: cityResidents[i]?.id || "resident-" + (i + 1),
+    residentName: cityResidents[i]?.name || "Habitante",
+    targetX: (Math.random() - 0.5) * 12,
+    targetZ: (Math.random() - 0.5) * 12,
+    speed: 0.7 + Math.random() * 0.35,
+    phase: Math.random() * Math.PI * 2,
+    legs,
+    arms
+};
 
         scene.add(person);
         villagers.push(person);
@@ -1878,13 +1895,236 @@ function refreshVillagers() {
 }
 
 
+function enterResidentMode(residentId) {
+
+    const person = villagers.find(
+        villager =>
+            String(villager.userData.residentId) === String(residentId)
+    );
+
+    if (!person) {
+        console.warn("No se encontró ese habitante.");
+        return;
+    }
+
+    if (activeGameMode === "resident") {
+        exitResidentMode();
+    }
+
+    strategyCameraState = {
+        yaw: cameraYaw,
+        elevation: cameraElevation,
+        zoom: cameraZoom,
+        target: cameraTarget.clone()
+    };
+
+    controlledVillager = person;
+    activeGameMode = "resident";
+
+    // Detener el movimiento automático de esta persona.
+    person.userData.targetX = person.position.x;
+    person.userData.targetZ = person.position.z;
+
+    // Preparar la cámara de exploración.
+    cameraElevation = 0.35;
+
+    activeTool = "select";
+    clearSelection();
+
+    const overlay = document.getElementById(
+        "resident-mode-overlay"
+    );
+
+    if (overlay) {
+        overlay.hidden = false;
+    }
+
+    const label = document.querySelector(".world-label");
+    const hint = document.querySelector(".world-hint");
+
+    if (label) {
+        label.textContent =
+            "🎮 CONTROLANDO A " + person.userData.residentName.toUpperCase();
+    }
+
+    if (hint) {
+        hint.textContent =
+            "WASD para caminar · Q/E para girar la cámara · ESC para volver";
+    }
+
+    updateCamera();
+
+    console.log(
+        "CITY RUSH: controlando a",
+        person.userData.residentName
+    );
+}
+
+
+function exitResidentMode() {
+
+    if (activeGameMode !== "resident") return;
+
+    activeGameMode = "civilization";
+    controlledVillager = null;
+
+    Object.keys(movementKeys).forEach(key => {
+        movementKeys[key] = false;
+    });
+
+    if (strategyCameraState) {
+
+        cameraYaw = strategyCameraState.yaw;
+        cameraElevation = strategyCameraState.elevation;
+        cameraZoom = strategyCameraState.zoom;
+
+        cameraTarget.copy(strategyCameraState.target);
+    }
+
+    strategyCameraState = null;
+
+    const overlay = document.getElementById(
+        "resident-mode-overlay"
+    );
+
+    if (overlay) {
+        overlay.hidden = true;
+    }
+
+    const label = document.querySelector(".world-label");
+    const hint = document.querySelector(".world-hint");
+
+    if (label) {
+        label.textContent = "🌲 VALLE PREHISTÓRICO";
+    }
+
+    if (hint) {
+        hint.textContent =
+            "Arrastra para moverte · Rueda para zoom · Q/E para girar";
+    }
+
+    updateCamera();
+
+    console.log("CITY RUSH: modo civilización.");
+}
+
+
+window.enterResidentMode = enterResidentMode;
+window.exitResidentMode = exitResidentMode;
+
+
+// Movimiento directo del habitante.
+function updateControlledVillager(delta, time) {
+
+    if (
+        activeGameMode !== "resident" ||
+        !controlledVillager
+    ) {
+        return;
+    }
+
+    const person = controlledVillager;
+
+    let moveX = 0;
+    let moveZ = 0;
+
+    // Movimiento relativo a la orientación de la cámara.
+    const forwardX = -Math.cos(cameraYaw);
+    const forwardZ = -Math.sin(cameraYaw);
+
+    const rightX = -Math.sin(cameraYaw);
+    const rightZ = Math.cos(cameraYaw);
+
+    if (movementKeys.w) {
+        moveX += forwardX;
+        moveZ += forwardZ;
+    }
+
+    if (movementKeys.s) {
+        moveX -= forwardX;
+        moveZ -= forwardZ;
+    }
+
+    if (movementKeys.d) {
+        moveX += rightX;
+        moveZ += rightZ;
+    }
+
+    if (movementKeys.a) {
+        moveX -= rightX;
+        moveZ -= rightZ;
+    }
+
+    const length = Math.hypot(moveX, moveZ);
+
+    if (length > 0) {
+
+        moveX /= length;
+        moveZ /= length;
+
+        const speed = 4.5;
+        const movement = speed * delta;
+
+        const nextX = THREE.MathUtils.clamp(
+            person.position.x + moveX * movement,
+            -WORLD_LIMIT + 3,
+            WORLD_LIMIT - 3
+        );
+
+        const nextZ = THREE.MathUtils.clamp(
+            person.position.z + moveZ * movement,
+            -WORLD_LIMIT + 3,
+            WORLD_LIMIT - 3
+        );
+
+        // Evitar que el habitante camine dentro del agua.
+        if (!isWaterPosition(nextX, nextZ)) {
+
+            person.position.x = nextX;
+            person.position.z = nextZ;
+        }
+
+        person.rotation.y = Math.atan2(moveX, moveZ);
+
+        const walking = Math.sin(time * 0.014) * 0.48;
+
+        person.userData.legs[0].rotation.x = walking;
+        person.userData.legs[1].rotation.x = -walking;
+
+        person.userData.arms[0].rotation.x = -walking * 0.7;
+        person.userData.arms[1].rotation.x = walking * 0.7;
+
+    } else {
+
+        person.userData.legs[0].rotation.x = 0;
+        person.userData.legs[1].rotation.x = 0;
+
+        person.userData.arms[0].rotation.x = 0;
+        person.userData.arms[1].rotation.x = 0;
+    }
+
+    person.position.y = terrainHeight(
+        person.position.x,
+        person.position.z
+    );
+
+    // La cámara sigue al personaje.
+    updateCamera();
+}
+
 // Movimiento de los habitantes.
 function updateVillagers(delta, time) {
 
     villagers.forEach(person => {
 
         const data = person.userData;
-
+         if (
+             activeGameMode === "resident" &&
+             person === controlledVillager
+            ) {
+             return;
+         }
+       
         const dx = data.targetX - person.position.x;
         const dz = data.targetZ - person.position.z;
 
@@ -2980,13 +3220,53 @@ function createLighting() {
    CÁMARA
 ========================================= */
 
+
 function updateCamera() {
+
     if (!camera) return;
 
-    // Zoom visual real de la cámara ortográfica.
+    if (
+        activeGameMode === "resident" &&
+        controlledVillager
+    ) {
+
+        const person = controlledVillager;
+
+        camera.zoom = 1.45;
+
+        const distance = 14;
+
+        const horizontal =
+            distance * Math.cos(cameraElevation);
+
+        const vertical =
+            distance * Math.sin(cameraElevation);
+
+        cameraTarget.set(
+            person.position.x,
+            person.position.y + 1.2,
+            person.position.z
+        );
+
+        camera.position.set(
+            person.position.x +
+                Math.cos(cameraYaw) * horizontal,
+
+            person.position.y + 1.2 + vertical,
+
+            person.position.z +
+                Math.sin(cameraYaw) * horizontal
+        );
+
+        camera.lookAt(cameraTarget);
+        camera.updateProjectionMatrix();
+
+        return;
+    }
+
+    // Cámara estratégica original.
     camera.zoom = cameraZoom;
 
-    // Mantener una distancia estable respecto al terreno.
     const distance = 95;
 
     const horizontal = distance * Math.cos(cameraElevation);
@@ -3001,6 +3281,7 @@ function updateCamera() {
     camera.lookAt(cameraTarget);
     camera.updateProjectionMatrix();
 }
+
 
 function resetCamera() {
     cameraYaw = Math.PI / 4;
@@ -3550,6 +3831,7 @@ function setupControls() {
     canvas.dataset.controlsReady = "true";
 
     canvas.addEventListener("pointerdown", event => {
+       if (activeGameMode === "resident") return;
         if (event.button !== 0) return;
 
         dragging = true;
@@ -3597,7 +3879,18 @@ function setupControls() {
         const tag = event.target?.tagName;
 
         if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+       
+         const key = event.key.toLowerCase();
 
+         if (
+             activeGameMode === "resident" &&
+             ["w", "a", "s", "d"].includes(key)
+) {
+    movementKeys[key] = true;
+    event.preventDefault();
+    return;
+}
+       
         if (event.key.toLowerCase() === "q" || event.key === "ArrowLeft") {
             rotateCamera();
         }
@@ -3608,9 +3901,29 @@ function setupControls() {
         }
 
         if (event.key === "Escape") {
-            window.cancelBuildTool();
-        }
+
+    if (activeGameMode === "resident") {
+        exitResidentMode();
+    } else {
+        window.cancelBuildTool();
+    }
+}
     });
+window.addEventListener("keyup", event => {
+
+    const key = event.key.toLowerCase();
+
+    if (Object.prototype.hasOwnProperty.call(movementKeys, key)) {
+        movementKeys[key] = false;
+    }
+});
+
+window.addEventListener("blur", () => {
+
+    Object.keys(movementKeys).forEach(key => {
+        movementKeys[key] = false;
+    });
+});
 }
 
 /* =========================================
@@ -3708,6 +4021,7 @@ const delta = lastAnimationTime
 
 lastAnimationTime = time;
 
+updateControlledVillager(delta, time);
 updateVillagers(delta, time);
 updateWildlife(delta, time);
 updateWindVegetation(time);
