@@ -3,6 +3,7 @@ import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { createTerrainChunk } from "./terrain-chunks.js";
 import { createAssetManager } from "./asset-manager.js";
+import { createAssetLibrary } from "./asset-library.js";
 
 /* =========================================
    CITY RUSH - MUNDO Y CONSTRUCCIÓN
@@ -10,6 +11,7 @@ import { createAssetManager } from "./asset-manager.js";
 
 let scene, camera, renderer, canvas;
 let assetManager = null;
+let assetLibrary = null;
 let terrain, fire, fireLight;
 let worldInitialized = false;
 
@@ -4547,8 +4549,16 @@ WORLD_SIZE = WORLD_LIMIT * 2;
    // SISTEMA DE MODELOS 3D
 assetManager = createAssetManager();
 
-// Acceso preparado para cargar modelos desde otros sistemas.
+assetLibrary = createAssetLibrary();
+
+// Acceso a los sistemas de recursos 3D.
 window.CITY_RUSH_ASSETS = assetManager;
+window.CITY_RUSH_LIBRARY = assetLibrary;
+
+console.log(
+    "CITY RUSH: biblioteca 3D preparada.",
+    assetLibrary.getStats()
+);
 
 console.log(
     "CITY RUSH: sistema de modelos 3D preparado."
