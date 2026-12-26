@@ -33,9 +33,9 @@ const ASSET_CATALOG = [
     },
     {
         id: "rock_large",
-        name: "Roca grande",
+        name: "Roca grande realista",
         category: "terrain",
-        path: "assets/terrain/rock-large.glb",
+        path: "assets/terrain/rock_09_1k/rock_09_1k.gltf",
         status: "pending"
     },
     {
