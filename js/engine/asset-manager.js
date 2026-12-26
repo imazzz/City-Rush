@@ -141,9 +141,9 @@ export function createAssetManager(options = {}) {
         return model;
     }
 
-    function applyTransform(model, options = {}) {
+    
+    function applyTransform(THREE, model, options = {}) {
 
-        // Escala inicial.
         if (Array.isArray(options.scale)) {
 
             model.scale.set(
@@ -160,7 +160,6 @@ export function createAssetManager(options = {}) {
 
         }
 
-        // Posición.
         if (Array.isArray(options.position)) {
 
             model.position.set(
@@ -171,7 +170,6 @@ export function createAssetManager(options = {}) {
 
         }
 
-        // Rotación.
         if (Array.isArray(options.rotation)) {
 
             model.rotation.set(
@@ -182,7 +180,6 @@ export function createAssetManager(options = {}) {
 
         }
 
-        // Ajustar opcionalmente la altura del modelo.
         if (
             Number.isFinite(options.fitHeight) &&
             options.fitHeight > 0
@@ -190,19 +187,14 @@ export function createAssetManager(options = {}) {
 
             model.updateMatrixWorld(true);
 
-            const bounds = new model.constructor().constructor;
-            const box = new model.userData.THREE.Box3();
-
-            box.setFromObject(model);
-
+            const box = new THREE.Box3().setFromObject(model);
             const currentHeight = box.max.y - box.min.y;
 
             if (currentHeight > 0) {
 
-                const factor =
-                    options.fitHeight / currentHeight;
-
-                model.scale.multiplyScalar(factor);
+                model.scale.multiplyScalar(
+                    options.fitHeight / currentHeight
+                );
 
             }
 
@@ -210,12 +202,9 @@ export function createAssetManager(options = {}) {
 
         model.updateMatrixWorld(true);
 
-        // Apoyar opcionalmente el modelo sobre el suelo.
         if (options.groundToFloor === true) {
 
-            const box = new model.userData.THREE.Box3();
-
-            box.setFromObject(model);
+            const box = new THREE.Box3().setFromObject(model);
 
             model.position.y -= box.min.y;
 
@@ -249,8 +238,11 @@ export function createAssetManager(options = {}) {
 
         model.userData.sourceUrl = url;
 
-        applyTransform(model, modelOptions);
-
+applyTransform(
+    await import("three").then(module => module),
+    model,
+    modelOptions
+);
         if (modelOptions.parent) {
             modelOptions.parent.add(model);
         }
