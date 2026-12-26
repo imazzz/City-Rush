@@ -2032,8 +2032,8 @@ function updateControlledVillager(delta, time) {
     const forwardX = -Math.cos(cameraYaw);
     const forwardZ = -Math.sin(cameraYaw);
 
-    const rightX = -Math.sin(cameraYaw);
-    const rightZ = Math.cos(cameraYaw);
+    const rightX = Math.sin(cameraYaw);
+    const rightZ = -Math.cos(cameraYaw);
 
     if (movementKeys.w) {
         moveX += forwardX;
