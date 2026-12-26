@@ -493,7 +493,7 @@ window.updateResourceDisplay = function() {
 
 // RECOLECCIÓN DE RECURSOS
 
-window.collectResource = function(type) {
+window.collectResource = function(type, amount = null) {
 
     if (!currentCity) return;
 
@@ -524,17 +524,21 @@ window.collectResource = function(type) {
         return;
     }
 
+    const quantity = Number.isFinite(amount)
+        ? Math.max(0, Math.floor(amount))
+        : amounts[type];
+
+    if (quantity <= 0) return;
+
     currentCity.resources[type] =
-        (currentCity.resources[type] || 0) + amounts[type];
+        (currentCity.resources[type] || 0) + quantity;
 
     updateResourceDisplay();
-
     saveGame(false);
 
     showNotification(
-        "Has conseguido " + amounts[type] + " de " + names[type] + "."
+        "Has conseguido " + quantity + " de " + names[type] + "."
     );
-
 };
 
 
