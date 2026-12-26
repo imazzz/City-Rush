@@ -1,7 +1,7 @@
 
 import * as THREE from
 "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-
+import { WorldStream } from "./world-stream.js";
 /* =========================================
    CITY RUSH - MUNDO Y CONSTRUCCIÓN
 ========================================= */
@@ -41,6 +41,15 @@ const pointer = new THREE.Vector2();
 const CELL_SIZE = 2;
 let WORLD_LIMIT = 66;
 let WORLD_SIZE = 132;
+// SISTEMA DE TERRENO POR REGIONES
+const worldStream = new WorldStream({
+    chunkSize: 64,
+    viewRadius: 1
+});
+
+const terrainChunks = new Map();
+
+const TERRAIN_CHUNK_SEGMENTS = 40;
 
 const objects = [];
 const treeMeshes = [];
@@ -213,18 +222,23 @@ function terrainHeight(x, z) {
     );
 }
 
-function createTerrain() {
 
-    const segments = Math.min(
-        220,
-        Math.round(WORLD_SIZE * 1.5)
-    );
+/* =========================================
+   TERRENO POR REGIONES
+========================================= */
+
+function createTerrainChunk(chunkX, chunkZ) {
+
+    const chunkSize = worldStream.chunkSize;
+
+    const centerX = chunkX * chunkSize + chunkSize / 2;
+    const centerZ = chunkZ * chunkSize + chunkSize / 2;
 
     const geometry = new THREE.PlaneGeometry(
-        WORLD_SIZE,
-        WORLD_SIZE,
-        segments,
-        segments
+        chunkSize,
+        chunkSize,
+        TERRAIN_CHUNK_SEGMENTS,
+        TERRAIN_CHUNK_SEGMENTS
     );
 
     geometry.rotateX(-Math.PI / 2);
@@ -234,36 +248,51 @@ function createTerrain() {
 
     for (let i = 0; i < positions.count; i++) {
 
-        const x = positions.getX(i);
-        const z = positions.getZ(i);
+        const localX = positions.getX(i);
+        const localZ = positions.getZ(i);
 
-        const height = terrainHeight(x, z);
+        const worldX = centerX + localX;
+        const worldZ = centerZ + localZ;
+
+        const height = terrainHeight(worldX, worldZ);
 
         positions.setY(i, height);
 
         const variation =
-            Math.sin(x * 0.4) * Math.cos(z * 0.35);
+            Math.sin(worldX * 0.4) *
+            Math.cos(worldZ * 0.35);
 
         let color;
 
         if (height > 11) {
+
             color = new THREE.Color(0x929783);
+
         } else if (height > 7) {
+
             color = new THREE.Color(0x858879);
+
         } else if (height > 3) {
+
             color = new THREE.Color(0x78966a);
+
         } else if (variation > 0.65) {
+
             color = new THREE.Color(0x72965b);
+
         } else if (variation < -0.65) {
+
             color = new THREE.Color(0x477b49);
+
         } else {
+
             color = new THREE.Color(0x5c9655);
         }
 
         colors.push(color.r, color.g, color.b);
     }
 
-    geometry.attributes.position.needsUpdate = true;
+    positions.needsUpdate = true;
 
     geometry.setAttribute(
         "color",
@@ -272,12 +301,99 @@ function createTerrain() {
 
     geometry.computeVertexNormals();
 
-    terrain = new THREE.Mesh(geometry, materials.grass);
-    terrain.receiveShadow = true;
-    terrain.userData.isTerrain = true;
+    const mesh = new THREE.Mesh(
+        geometry,
+        materials.grass
+    );
 
-    scene.add(terrain);
+    mesh.position.set(centerX, 0, centerZ);
+
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = true;
+
+    mesh.userData.isTerrain = true;
+    mesh.userData.chunkX = chunkX;
+    mesh.userData.chunkZ = chunkZ;
+
+    scene.add(mesh);
+
+    const key = `${chunkX},${chunkZ}`;
+
+    terrainChunks.set(key, mesh);
+
+    // Mantener una referencia al terreno central.
+    if (chunkX === 0 && chunkZ === 0) {
+        terrain = mesh;
+    }
+
+    return mesh;
 }
+
+
+/* =========================================
+   ACTUALIZAR REGIONES VISIBLES
+========================================= */
+
+function updateWorldStreaming(worldX, worldZ) {
+
+    if (!scene) return;
+
+    const changes = worldStream.update(
+        worldX,
+        worldZ
+    );
+
+    // Retirar regiones lejanas.
+    changes.unload.forEach(chunk => {
+
+        const mesh = terrainChunks.get(chunk.key);
+
+        if (!mesh) return;
+
+        scene.remove(mesh);
+
+        mesh.geometry.dispose();
+
+        terrainChunks.delete(chunk.key);
+
+        if (terrain === mesh) {
+            terrain = null;
+        }
+    });
+
+    // Crear regiones nuevas.
+    changes.load.forEach(chunk => {
+
+        createTerrainChunk(
+            chunk.x,
+            chunk.z
+        );
+    });
+}
+
+
+/* =========================================
+   INICIALIZAR TERRENO DINÁMICO
+========================================= */
+
+function createTerrain() {
+
+    terrainChunks.forEach(mesh => {
+
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+
+    });
+
+    terrainChunks.clear();
+    worldStream.reset();
+
+    terrain = null;
+
+    updateWorldStreaming(0, 0);
+
+}
+
 
 /* =========================================
    RÍO Y LAGO
@@ -4182,6 +4298,12 @@ const delta = lastAnimationTime
 lastAnimationTime = time;
 
 updateControlledVillager(delta, time);
+   
+   updateWorldStreaming(
+    cameraTarget.x,
+    cameraTarget.z
+);
+   
 updateResidentGathering(delta);
 updateVillagers(delta, time);
 updateWildlife(delta, time);
