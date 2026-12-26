@@ -34,6 +34,22 @@ export class WorldStream {
      
 this.originX = Number(options.originX) || 0;
 this.originZ = Number(options.originZ) || 0;
+
+     this.minChunkX = Number.isInteger(options.minChunkX)
+    ? options.minChunkX
+    : null;
+
+this.maxChunkX = Number.isInteger(options.maxChunkX)
+    ? options.maxChunkX
+    : null;
+
+this.minChunkZ = Number.isInteger(options.minChunkZ)
+    ? options.minChunkZ
+    : null;
+
+this.maxChunkZ = Number.isInteger(options.maxChunkZ)
+    ? options.maxChunkZ
+    : null;
      
         this.viewRadius = Math.max(
             1,
@@ -99,6 +115,40 @@ this.originZ = Number(options.originZ) || 0;
 
     }
 
+ isChunkInBounds(chunkX, chunkZ) {
+
+    if (
+        this.minChunkX !== null &&
+        chunkX < this.minChunkX
+    ) {
+        return false;
+    }
+
+    if (
+        this.maxChunkX !== null &&
+        chunkX > this.maxChunkX
+    ) {
+        return false;
+    }
+
+    if (
+        this.minChunkZ !== null &&
+        chunkZ < this.minChunkZ
+    ) {
+        return false;
+    }
+
+    if (
+        this.maxChunkZ !== null &&
+        chunkZ > this.maxChunkZ
+    ) {
+        return false;
+    }
+
+    return true;
+
+}
+
     getChunkCoordinates(chunkX, chunkZ) {
 
     return {
@@ -139,8 +189,12 @@ this.originZ = Number(options.originZ) || 0;
     loadChunk(chunkX, chunkZ) {
 
         if (this.disposed || !this.enabled) {
-            return null;
-        }
+    return null;
+}
+
+if (!this.isChunkInBounds(chunkX, chunkZ)) {
+    return null;
+}
 
         const key = this.getChunkKey(
             chunkX,
@@ -339,11 +393,15 @@ this.originZ = Number(options.originZ) || 0;
                         Math.abs(offsetZ)
                     );
 
-                required.push({
-                    chunkX,
-                    chunkZ,
-                    distance
-                });
+                if (this.isChunkInBounds(chunkX, chunkZ)) {
+
+    required.push({
+        chunkX,
+        chunkZ,
+        distance
+    });
+
+}
 
             }
 
