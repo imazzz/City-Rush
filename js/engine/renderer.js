@@ -292,25 +292,13 @@ function terrainHeight(x, z) {
             -(riverDistance * riverDistance) / 42
         ) * 0.75;
 
-    // Cuenca del lago existente.
+    
+    // Cuenca del lago: fondo amplio y relativamente plano.
     const lakeDistance = Math.sqrt(
         Math.pow((x - 35) / 18, 2) +
         Math.pow((z - 29) / 12, 2)
     );
 
-    const lakeT = Math.min(
-        lakeDistance,
-        1
-    );
-
-    const lakeSmooth =
-        lakeT * lakeT *
-        (3 - 2 * lakeT);
-
-    const lakeBasin =
-    5.8 * (1 - lakeSmooth);
-
-    // Mantener relativamente estable el campamento.
     const settlementFactor = Math.min(
         distance / 18,
         1
@@ -319,16 +307,39 @@ function terrainHeight(x, z) {
     const naturalRelief =
         hills * settlementFactor;
 
-    return (
+    const terrainWithoutLake =
         naturalRelief +
         mountains -
         valleyOne -
         valleyTwo -
-        riverBasin -
-        lakeBasin
-    );
-}
+        riverBasin;
 
+    // Crear una zona interior aplanada.
+    const lakeTransition = Math.max(
+        0,
+        Math.min(
+            1,
+            (lakeDistance - 0.72) / 0.56
+        )
+    );
+
+    const lakeSmooth =
+        lakeTransition *
+        lakeTransition *
+        (3 - 2 * lakeTransition);
+
+    const lakeInfluence = 1 - lakeSmooth;
+
+    const lakeBedHeight = 0.65;
+
+    const lakeBasin =
+        Math.max(
+            0,
+            terrainWithoutLake - lakeBedHeight
+        ) * lakeInfluence;
+
+    return terrainWithoutLake - lakeBasin;
+}
 
 
 function createTerrain() {
