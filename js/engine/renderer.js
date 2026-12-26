@@ -949,46 +949,188 @@ function updateWindVegetation(time) {
    ROCAS
 ========================================= */
 
-function createRocks() {
-    
-   const count = Math.round(
-    85 * Math.pow(WORLD_LIMIT / 56, 2)
-);
 
-    const rocks = new THREE.InstancedMesh(
-        new THREE.DodecahedronGeometry(0.65, 0),
-        materials.rock,
-        count
+function createRocks() {
+
+    const mapFactor = Math.pow(WORLD_LIMIT / 56, 2);
+
+    const clusterCount = Math.round(
+        Math.min(150, 65 * mapFactor)
     );
+
+    const capacity = clusterCount * 4;
+
+    const rockTypes = [
+        {
+            geometry: new THREE.IcosahedronGeometry(0.65, 1),
+            material: new THREE.MeshStandardMaterial({
+                color: 0x77796f,
+                roughness: 1
+            })
+        },
+        {
+            geometry: new THREE.DodecahedronGeometry(0.65, 0),
+            material: new THREE.MeshStandardMaterial({
+                color: 0x918d80,
+                roughness: 1
+            })
+        },
+        {
+            geometry: new THREE.OctahedronGeometry(0.65, 1),
+            material: new THREE.MeshStandardMaterial({
+                color: 0x656c69,
+                roughness: 1
+            })
+        }
+    ];
+
+    const rockMeshes = rockTypes.map(type => {
+
+        const mesh = new THREE.InstancedMesh(
+            type.geometry,
+            type.material,
+            capacity
+        );
+
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        mesh.userData.resourceType = "stone";
+        mesh.userData.resourceNodes = [];
+
+        scene.add(mesh);
+
+        return {
+            mesh,
+            index: 0
+        };
+    });
 
     const dummy = new THREE.Object3D();
 
-    for (let i = 0; i < count; i++) {
-        const x = (Math.random() - 0.5) * 105;
-        const z = (Math.random() - 0.5) * 105;
-        const scale = 0.35 + Math.random() * 1.2;
+    let placedClusters = 0;
+    let attempts = 0;
 
-        dummy.position.set(
-            x,
-            terrainHeight(x, z) + 0.25 * scale,
-            z
+    while (
+        placedClusters < clusterCount &&
+        attempts < clusterCount * 8
+    ) {
+
+        attempts++;
+
+        const centerX =
+            (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+
+        const centerZ =
+            (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+
+        // Mantener despejado el campamento.
+        if (
+            Math.sqrt(
+                centerX * centerX +
+                centerZ * centerZ
+            ) < 14
+        ) continue;
+
+        if (isWaterPosition(centerX, centerZ)) {
+            continue;
+        }
+
+        const centerHeight = terrainHeight(
+            centerX,
+            centerZ
         );
 
-        dummy.rotation.set(
-            Math.random(), Math.random(), Math.random()
-        );
+        const stonesInCluster =
+            2 + Math.floor(Math.random() * 3);
 
-        dummy.scale.setScalar(scale);
-        dummy.updateMatrix();
-        rocks.setMatrixAt(i, dummy.matrix);
+        for (
+            let stone = 0;
+            stone < stonesInCluster;
+            stone++
+        ) {
+
+            const x = centerX +
+                (Math.random() - 0.5) * 2.8;
+
+            const z = centerZ +
+                (Math.random() - 0.5) * 2.8;
+
+            if (isWaterPosition(x, z)) continue;
+
+            const height = terrainHeight(x, z);
+
+            // Evitar colocar piedras flotando
+            // sobre cambios bruscos del terreno.
+            if (Math.abs(height - centerHeight) > 2.5) {
+                continue;
+            }
+
+            const typeIndex = Math.floor(
+                Math.random() * rockTypes.length
+            );
+
+            const rock = rockMeshes[typeIndex];
+
+            const index = rock.index++;
+
+            const scale = 0.35 +
+                Math.random() * 1.15;
+
+            dummy.position.set(
+                x,
+                height + 0.22 * scale,
+                z
+            );
+
+            dummy.rotation.set(
+                Math.random() * 0.45,
+                Math.random() * Math.PI * 2,
+                Math.random() * 0.45
+            );
+
+            dummy.scale.set(
+                scale * (0.85 + Math.random() * 0.3),
+                scale * (0.65 + Math.random() * 0.35),
+                scale * (0.85 + Math.random() * 0.3)
+            );
+
+            dummy.updateMatrix();
+
+            rock.mesh.setMatrixAt(
+                index,
+                dummy.matrix
+            );
+
+            // Datos preparados para la futura recolección.
+            rock.mesh.userData.resourceNodes.push({
+                instanceId: index,
+                x,
+                z,
+                amount: Math.round(
+                    2 + Math.random() * 5
+                ),
+                depleted: false
+            });
+        }
+
+        placedClusters++;
     }
 
-    rocks.instanceMatrix.needsUpdate = true;
-    rocks.castShadow = true;
-    rocks.receiveShadow = true;
+    rockMeshes.forEach(rock => {
 
-    scene.add(rocks);
+        rock.mesh.count = rock.index;
+
+        rock.mesh.instanceMatrix.needsUpdate = true;
+
+    });
+
+    console.log(
+        "CITY RUSH: formaciones de piedra creadas.",
+        placedClusters
+    );
 }
+
 
 /* =========================================
    CAMPAMENTO INICIAL
