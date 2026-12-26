@@ -908,6 +908,293 @@ purpleFlowers.count = purpleIndex;
     );
 }
 
+function createSpecialPlants() {
+
+    const mapFactor = Math.pow(WORLD_LIMIT / 60, 2);
+
+    const fernCount = Math.min(
+        180,
+        Math.round(75 * mapFactor)
+    );
+
+    const berryCount = Math.min(
+        90,
+        Math.round(35 * mapFactor)
+    );
+
+    const herbCount = Math.min(
+        120,
+        Math.round(50 * mapFactor)
+    );
+
+    // Materiales.
+    const fernMaterial = new THREE.MeshStandardMaterial({
+        color: 0x315e35,
+        roughness: 1
+    });
+
+    const fernLightMaterial = new THREE.MeshStandardMaterial({
+        color: 0x56834a,
+        roughness: 1
+    });
+
+    const berryBushMaterial = new THREE.MeshStandardMaterial({
+        color: 0x345d32,
+        roughness: 1
+    });
+
+    const redBerryMaterial = new THREE.MeshStandardMaterial({
+        color: 0x9d3030,
+        roughness: 0.8
+    });
+
+    const darkBerryMaterial = new THREE.MeshStandardMaterial({
+        color: 0x49365f,
+        roughness: 0.8
+    });
+
+    const herbMaterial = new THREE.MeshStandardMaterial({
+        color: 0x668b43,
+        roughness: 1
+    });
+
+    const herbFlowerMaterial = new THREE.MeshStandardMaterial({
+        color: 0xb18acb,
+        roughness: 0.9
+    });
+
+    // Geometrías.
+    const fernLeafGeometry =
+        new THREE.SphereGeometry(0.2, 7, 6);
+
+    fernLeafGeometry.scale(0.65, 2.2, 0.45);
+
+    const bushGeometry =
+        new THREE.IcosahedronGeometry(0.48, 1);
+
+    const berryGeometry =
+        new THREE.SphereGeometry(0.105, 7, 6);
+
+    const herbStemGeometry =
+        new THREE.ConeGeometry(0.10, 0.75, 5);
+
+    const herbFlowerGeometry =
+        new THREE.SphereGeometry(0.14, 7, 6);
+
+    // Mallas de helechos.
+    const fernLeaves = new THREE.InstancedMesh(
+        fernLeafGeometry,
+        fernMaterial,
+        fernCount * 5
+    );
+
+    const fernLightLeaves = new THREE.InstancedMesh(
+        fernLeafGeometry,
+        fernLightMaterial,
+        fernCount * 3
+    );
+
+    // Arbustos y bayas.
+    const berryBushes = new THREE.InstancedMesh(
+        bushGeometry,
+        berryBushMaterial,
+        berryCount * 3
+    );
+
+    const redBerries = new THREE.InstancedMesh(
+        berryGeometry,
+        redBerryMaterial,
+        berryCount * 4
+    );
+
+    const darkBerries = new THREE.InstancedMesh(
+        berryGeometry,
+        darkBerryMaterial,
+        berryCount * 4
+    );
+
+    // Hierbas silvestres.
+    const herbStems = new THREE.InstancedMesh(
+        herbStemGeometry,
+        herbMaterial,
+        herbCount * 3
+    );
+
+    const herbFlowers = new THREE.InstancedMesh(
+        herbFlowerGeometry,
+        herbFlowerMaterial,
+        herbCount
+    );
+
+    let fernIndex = 0;
+    let fernLightIndex = 0;
+    let bushIndex = 0;
+    let redBerryIndex = 0;
+    let darkBerryIndex = 0;
+    let herbIndex = 0;
+    let herbFlowerIndex = 0;
+
+    // HELECHOS.
+    for (let i = 0; i < fernCount; i++) {
+
+        const position = getNaturalPosition();
+
+        if (!position) continue;
+
+        for (let leaf = 0; leaf < 8; leaf++) {
+
+            const useLight = Math.random() > 0.7;
+
+            const mesh = useLight
+                ? fernLightLeaves
+                : fernLeaves;
+
+            const index = useLight
+                ? fernLightIndex++
+                : fernIndex++;
+
+            const angle =
+                (leaf / 8) * Math.PI * 2;
+
+            const radius = 0.25 + Math.random() * 0.2;
+
+            addWindInstance(
+                mesh,
+                index,
+                position.x + Math.cos(angle) * radius,
+                position.y + 0.35,
+                position.z + Math.sin(angle) * radius,
+                0.65 + Math.random() * 0.5,
+                angle,
+                Math.random() * Math.PI * 2,
+                0.055
+            );
+        }
+    }
+
+    // ARBUSTOS CON BAYAS.
+    for (let i = 0; i < berryCount; i++) {
+
+        const position = getNaturalPosition();
+
+        if (!position) continue;
+
+        for (let part = 0; part < 3; part++) {
+
+            const angle = Math.random() * Math.PI * 2;
+
+            addWindInstance(
+                berryBushes,
+                bushIndex++,
+                position.x + Math.cos(angle) * 0.3,
+                position.y + 0.35 + Math.random() * 0.25,
+                position.z + Math.sin(angle) * 0.3,
+                0.7 + Math.random() * 0.5,
+                angle,
+                Math.random() * Math.PI * 2,
+                0.025
+            );
+        }
+
+        for (let berry = 0; berry < 8; berry++) {
+
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 0.25 + Math.random() * 0.35;
+
+            const isRed = Math.random() > 0.5;
+
+            const mesh = isRed
+                ? redBerries
+                : darkBerries;
+
+            const index = isRed
+                ? redBerryIndex++
+                : darkBerryIndex++;
+
+            addWindInstance(
+                mesh,
+                index,
+                position.x + Math.cos(angle) * radius,
+                position.y + 0.45 + Math.random() * 0.55,
+                position.z + Math.sin(angle) * radius,
+                0.65 + Math.random() * 0.45,
+                angle,
+                Math.random() * Math.PI * 2,
+                0.012
+            );
+        }
+    }
+
+    // PLANTAS SILVESTRES Y MEDICINALES.
+    for (let i = 0; i < herbCount; i++) {
+
+        const position = getNaturalPosition();
+
+        if (!position) continue;
+
+        for (let stem = 0; stem < 3; stem++) {
+
+            const angle = Math.random() * Math.PI * 2;
+
+            addWindInstance(
+                herbStems,
+                herbIndex++,
+                position.x + Math.cos(angle) * 0.18,
+                position.y + 0.35,
+                position.z + Math.sin(angle) * 0.18,
+                0.65 + Math.random() * 0.6,
+                angle,
+                Math.random() * Math.PI * 2,
+                0.09
+            );
+        }
+
+        addWindInstance(
+            herbFlowers,
+            herbFlowerIndex++,
+            position.x,
+            position.y + 0.78,
+            position.z,
+            0.8 + Math.random() * 0.5,
+            0,
+            Math.random() * Math.PI * 2,
+            0.12
+        );
+    }
+
+    // Cantidades reales de instancias.
+    fernLeaves.count = fernIndex;
+    fernLightLeaves.count = fernLightIndex;
+    berryBushes.count = bushIndex;
+    redBerries.count = redBerryIndex;
+    darkBerries.count = darkBerryIndex;
+    herbStems.count = herbIndex;
+    herbFlowers.count = herbFlowerIndex;
+
+    const meshes = [
+        fernLeaves,
+        fernLightLeaves,
+        berryBushes,
+        redBerries,
+        darkBerries,
+        herbStems,
+        herbFlowers
+    ];
+
+    meshes.forEach(mesh => {
+
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.instanceMatrix.needsUpdate = true;
+
+        scene.add(mesh);
+        windMeshes.push(mesh);
+    });
+
+    console.log(
+        "CITY RUSH: helechos, bayas y plantas silvestres creados."
+    );
+}
 
 // Movimiento suave provocado por el viento.
 function updateWindVegetation(time) {
@@ -3297,6 +3584,7 @@ createTerrain();
 createWater();
 createForests();
 createNaturalVegetation();
+createSpecialPlants();
 createFoodPatches();
 createRocks();
 createWildlife();
