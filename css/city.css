@@ -650,3 +650,74 @@
         gap: 5px;
     }
 }
+
+/* =========================================
+   CITY RUSH - MODO HABITANTE
+========================================= */
+
+.resident-mode-overlay {
+    position: absolute;
+    z-index: 8;
+    top: 72px;
+    right: 18px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid #63e6be65;
+    border-radius: 12px;
+    color: white;
+    background: #10251feF;
+    box-shadow: 0 8px 25px #00000035;
+}
+
+.resident-mode-overlay[hidden] {
+    display: none !important;
+}
+
+.resident-mode-overlay div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.resident-mode-overlay strong {
+    color: #8cebc8;
+    font-size: 12px;
+}
+
+.resident-mode-overlay span {
+    color: #d3e2dd;
+    font-size: 10px;
+}
+
+.resident-mode-overlay button,
+.control-resident-button {
+    padding: 10px 13px;
+    border: 1px solid #63e6be70;
+    border-radius: 8px;
+    color: white;
+    background: #245c49;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.resident-mode-overlay button:hover,
+.control-resident-button:hover {
+    background: #347d62;
+}
+
+.control-resident-button {
+    margin-top: 12px;
+    width: 100%;
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    .resident-mode-overlay {
+        left: 10px;
+        right: 10px;
+        top: 65px;
+        flex-wrap: wrap;
+    }
+}
