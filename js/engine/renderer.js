@@ -598,55 +598,6 @@ function createWater() {
 }
 
 
-    // =========================================
-    // LAGO: CUENCA Y SUPERFICIE RECUPERADAS
-    // =========================================
-
-    const lakeX = 35;
-    const lakeZ = 29;
-
-    const lakeLevel =
-        terrainHeight(lakeX, lakeZ) + 0.22;
-
-    const lakeGeometry = new THREE.CircleGeometry(
-        10,
-        96
-    );
-
-    const lake = new THREE.Mesh(
-        lakeGeometry,
-        materials.water
-    );
-
-    lake.rotation.x = -Math.PI / 2;
-
-    lake.scale.set(
-        1.35,
-        0.8,
-        1
-    );
-
-    lake.position.set(
-        lakeX,
-        lakeLevel,
-        lakeZ
-    );
-
-    lake.material.side = THREE.DoubleSide;
-
-    lake.receiveShadow = true;
-
-    scene.add(lake);
-    waterObjects.push(lake);
-
-    console.log(
-        "CITY RUSH: río y lago regenerados.",
-        "Nivel del lago:",
-        lakeLevel
-    );
-}
-
-
 /* =========================================
    BOSQUES
 ========================================= */
