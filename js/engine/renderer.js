@@ -2101,8 +2101,9 @@ function updateResidentGathering(delta) {
     }
 
     window.collectResource?.(
-        task.resourceType
-    );
+    task.resourceType,
+    collected
+);
 
     residentTaskTimer = 0;
     residentTask = null;
