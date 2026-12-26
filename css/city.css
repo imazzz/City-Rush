@@ -155,7 +155,10 @@
     min-width: 0;
     min-height: 0;
     padding: 20px;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #52677f #17263b;
 }
 
 .city-toolbar {
