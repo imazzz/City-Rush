@@ -1196,6 +1196,204 @@ function createSpecialPlants() {
     );
 }
 
+
+function createEcosystemVegetation() {
+
+    const mapFactor = Math.pow(WORLD_LIMIT / 60, 2);
+
+    const counts = {
+        river: Math.round(75 * mapFactor),
+        forest: Math.round(100 * mapFactor),
+        mountain: Math.round(85 * mapFactor),
+        meadow: Math.round(120 * mapFactor)
+    };
+
+    // Materiales de cada ecosistema.
+    const materials = {
+        river: new THREE.MeshStandardMaterial({
+            color: 0x658d49,
+            roughness: 1
+        }),
+
+        forest: new THREE.MeshStandardMaterial({
+            color: 0x315c32,
+            roughness: 1
+        }),
+
+        mountain: new THREE.MeshStandardMaterial({
+            color: 0x858c69,
+            roughness: 1
+        }),
+
+        meadow: new THREE.MeshStandardMaterial({
+            color: 0xb0a34e,
+            roughness: 1
+        })
+    };
+
+    const geometries = {
+        river: new THREE.ConeGeometry(0.13, 1.4, 5),
+        forest: new THREE.ConeGeometry(0.18, 0.9, 5),
+        mountain: new THREE.ConeGeometry(0.16, 0.65, 5),
+        meadow: new THREE.ConeGeometry(0.10, 0.55, 5)
+    };
+
+    const meshes = {};
+
+    Object.keys(counts).forEach(biome => {
+
+        meshes[biome] = new THREE.InstancedMesh(
+            geometries[biome],
+            materials[biome],
+            counts[biome]
+        );
+
+        meshes[biome].castShadow = true;
+        meshes[biome].receiveShadow = true;
+    });
+
+    // Identificar el ambiente de cada posición.
+    function getBiome(x, z) {
+
+        const riverDistance = Math.abs(
+            z + 15 + Math.sin(x * 0.08) * 4
+        );
+
+        const lakeDistance =
+            Math.pow((x - 35) / 13.5, 2) +
+            Math.pow((z - 29) / 8, 2);
+
+        const height = terrainHeight(x, z);
+
+        // Vegetación de las orillas.
+        if (
+            (riverDistance >= 5 && riverDistance < 12) ||
+            (lakeDistance >= 1.2 && lakeDistance < 1.9)
+        ) {
+            return "river";
+        }
+
+        // Plantas de las zonas montañosas.
+        if (height > 5.5) {
+            return "mountain";
+        }
+
+        // Distribución irregular de zonas boscosas.
+        const forestSignal =
+            Math.sin(x * 0.105) *
+            Math.cos(z * 0.095) +
+            Math.sin((x + z) * 0.065) * 0.5;
+
+        if (forestSignal > 0.28) {
+            return "forest";
+        }
+
+        return "meadow";
+    }
+
+    const dummy = new THREE.Object3D();
+
+    const indices = {
+        river: 0,
+        forest: 0,
+        mountain: 0,
+        meadow: 0
+    };
+
+    // Colocar vegetación propia de cada ambiente.
+    Object.keys(counts).forEach(biome => {
+
+        let attempts = 0;
+
+        while (
+            indices[biome] < counts[biome] &&
+            attempts < counts[biome] * 30
+        ) {
+
+            attempts++;
+
+            const x =
+                (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+
+            const z =
+                (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+
+            if (Math.sqrt(x * x + z * z) < 14) continue;
+            if (isWaterPosition(x, z)) continue;
+
+            if (getBiome(x, z) !== biome) continue;
+
+            const index = indices[biome]++;
+
+            const height = terrainHeight(x, z);
+
+            let scale = 0.7 + Math.random() * 0.9;
+
+            if (biome === "river") {
+                scale = 0.8 + Math.random() * 0.8;
+            }
+
+            if (biome === "mountain") {
+                scale = 0.45 + Math.random() * 0.55;
+            }
+
+            dummy.position.set(
+                x,
+                height + 0.35 * scale,
+                z
+            );
+
+            dummy.rotation.set(
+                0,
+                Math.random() * Math.PI * 2,
+                0
+            );
+
+            dummy.scale.set(
+                scale,
+                scale,
+                scale
+            );
+
+            dummy.updateMatrix();
+
+            meshes[biome].setMatrixAt(
+                index,
+                dummy.matrix
+            );
+
+            // Añadir movimiento natural al viento.
+            addWindInstance(
+                meshes[biome],
+                index,
+                x,
+                height + 0.35 * scale,
+                z,
+                scale,
+                dummy.rotation.y,
+                Math.random() * Math.PI * 2,
+                biome === "river" ? 0.11 : 0.045
+            );
+        }
+    });
+
+    Object.keys(meshes).forEach(biome => {
+
+        const mesh = meshes[biome];
+
+        mesh.count = indices[biome];
+        mesh.instanceMatrix.needsUpdate = true;
+
+        scene.add(mesh);
+        windMeshes.push(mesh);
+    });
+
+    console.log(
+        "CITY RUSH: ecosistemas naturales creados.",
+        indices
+    );
+}
+
 // Movimiento suave provocado por el viento.
 function updateWindVegetation(time) {
 
@@ -3585,6 +3783,7 @@ createWater();
 createForests();
 createNaturalVegetation();
 createSpecialPlants();
+createEcosystemVegetation();
 createFoodPatches();
 createRocks();
 createWildlife();
