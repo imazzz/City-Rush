@@ -18,12 +18,12 @@ const ASSET_CATALOG = [
         status: "pending"
     },
     {
-        id: "tree_pine",
-        name: "Pino",
-        category: "vegetation",
-        path: "assets/vegetation/pine.glb",
-        status: "pending"
-    },
+    id: "tree_pine",
+    name: "Pino realista",
+    category: "vegetation",
+    path: "assets/vegetation/pine_sapling_small/pine_sapling_small_1k.gltf",
+    status: "ready"
+},
     {
         id: "tree_birch",
         name: "Abedul",
