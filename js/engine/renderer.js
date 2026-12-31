@@ -1992,26 +1992,34 @@ async function loadRealisticRockTest() {
     }
 }
 
+
 /* =========================================
-   PRIMER ÁRBOL 3D REAL — PINE SAPLING
+   GRUPO DE PINOS 3D REALES
+   CITY RUSH — B.4.1.4.2
 ========================================= */
 
-let realisticPineTest = null;
+let realisticPineTest = [];
 
 async function loadRealisticPineTest() {
 
-    if (realisticPineTest || !assetManager || !assetLibrary) {
+    if (
+        realisticPineTest.length > 0 ||
+        !assetManager ||
+        !assetLibrary
+    ) {
         return;
     }
 
     const asset = assetLibrary.getAsset("tree_pine");
 
     if (!asset) {
-        console.warn("CITY RUSH: no se encontró el pino en la biblioteca.");
+        console.warn(
+            "CITY RUSH: no se encontró el pino en la biblioteca."
+        );
         return;
     }
 
-    // Posiciones alejadas del campamento y fuera del agua.
+    // Posiciones candidatas para los nuevos árboles.
     const positions = [
         [26, 18],
         [30, 12],
@@ -2019,79 +2027,106 @@ async function loadRealisticPineTest() {
         [24, -26]
     ];
 
-    const position = positions.find(([x, z]) =>
-        !isWaterPosition(x, z) &&
-        Math.sqrt(x * x + z * z) > 18
-    );
+    const validPositions = positions
+        .filter(([x, z]) =>
+            !isWaterPosition(x, z) &&
+            Math.sqrt(x * x + z * z) > 18
+        )
+        .slice(0, 3);
 
-    if (!position) {
-        console.warn("CITY RUSH: no se encontró una posición válida para el pino.");
+    if (validPositions.length === 0) {
+        console.warn(
+            "CITY RUSH: no hay posiciones válidas para los pinos."
+        );
         return;
     }
 
-    const [x, z] = position;
+    for (
+        let i = 0;
+        i < validPositions.length;
+        i++
+    ) {
 
-    try {
+        const [x, z] = validPositions[i];
 
-        const model = await assetManager.loadModel(
-            asset.path,
-            {
-                name: "CITY_RUSH_REALISTIC_PINE",
-                scale: 3,
-                position: [x, 0, z],
-                rotation: [0, Math.random() * Math.PI * 2, 0],
-                groundToFloor: true,
-                castShadow: true,
-                receiveShadow: true,
-                parent: scene
-            }
-        );
+        try {
 
-        // El archivo contiene tres variantes.
-        // Para esta prueba mostramos solamente la variante A.
-        const pineA = model.getObjectByName(
-            "pine_sapling_small_a"
-        );
+            const scale =
+                2.6 + i * 0.25;
 
-        const pineB = model.getObjectByName(
-            "pine_sapling_small_b"
-        );
-
-        const pineC = model.getObjectByName(
-            "pine_sapling_small_c"
-        );
-
-        if (!pineA) {
-            model.parent?.remove(model);
-
-            throw new Error(
-                "No se encontró la variante A del pino."
+            const model = await assetManager.loadModel(
+                asset.path,
+                {
+                    name: "CITY_RUSH_REALISTIC_PINE_" + (i + 1),
+                    scale,
+                    position: [x, 0, z],
+                    rotation: [
+                        0,
+                        Math.random() * Math.PI * 2,
+                        0
+                    ],
+                    groundToFloor: true,
+                    castShadow: true,
+                    receiveShadow: true,
+                    parent: scene
+                }
             );
+
+            // Seleccionar la variante A del modelo.
+            const pineA = model.getObjectByName(
+                "pine_sapling_small_a"
+            );
+
+            const pineB = model.getObjectByName(
+                "pine_sapling_small_b"
+            );
+
+            const pineC = model.getObjectByName(
+                "pine_sapling_small_c"
+            );
+
+            if (!pineA) {
+
+                model.parent?.remove(model);
+
+                throw new Error(
+                    "No se encontró la variante A del pino."
+                );
+
+            }
+
+            // Evitar que se muestren las tres variantes juntas.
+            if (pineB) pineB.visible = false;
+            if (pineC) pineC.visible = false;
+
+            // Adaptar el árbol a la altura del terreno.
+            model.position.y = terrainHeight(x, z);
+
+            realisticPineTest.push(model);
+
+            console.log(
+                "CITY RUSH: pino realista " + (i + 1) +
+                " cargado correctamente."
+            );
+
+        } catch (error) {
+
+            console.error(
+                "CITY RUSH: error cargando el pino " + (i + 1),
+                error
+            );
+
         }
-
-        if (pineB) pineB.visible = false;
-        if (pineC) pineC.visible = false;
-
-        // Ajustar el árbol al terreno.
-        model.position.y = terrainHeight(x, z);
-
-        realisticPineTest = model;
-
-        console.log(
-            "CITY RUSH: primer pino 3D real cargado correctamente.",
-            asset.path,
-            assetManager.getStats()
-        );
-
-    } catch (error) {
-
-        console.error(
-            "CITY RUSH: no se pudo cargar el primer pino real.",
-            error
-        );
-
     }
+
+    console.log(
+        "CITY RUSH: grupo de pinos realistas preparado.",
+        realisticPineTest.length,
+        "de",
+        validPositions.length
+    );
 }
+
 /* =========================================
    CAMPAMENTO INICIAL
 ========================================= */
