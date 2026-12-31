@@ -2072,32 +2072,32 @@ async function loadRealisticPineTest() {
                 }
             );
 
-            // Seleccionar la variante A del modelo.
-            const pineA = model.getObjectByName(
-                "pine_sapling_small_a"
-            );
+            
+// Obtener las tres variantes del modelo.
+const pineVariants = [
+    model.getObjectByName("pine_sapling_small_a"),
+    model.getObjectByName("pine_sapling_small_b"),
+    model.getObjectByName("pine_sapling_small_c")
+];
 
-            const pineB = model.getObjectByName(
-                "pine_sapling_small_b"
-            );
+// Comprobar que el modelo contiene las tres variantes.
+if (pineVariants.some(variant => !variant)) {
 
-            const pineC = model.getObjectByName(
-                "pine_sapling_small_c"
-            );
+    model.parent?.remove(model);
 
-            if (!pineA) {
+    throw new Error(
+        "No se han encontrado todas las variantes del pino."
+    );
 
-                model.parent?.remove(model);
+}
 
-                throw new Error(
-                    "No se encontró la variante A del pino."
-                );
+// Elegir una variante diferente para cada ejemplar.
+const selectedVariant = i % pineVariants.length;
 
-            }
-
-            // Evitar que se muestren las tres variantes juntas.
-            if (pineB) pineB.visible = false;
-            if (pineC) pineC.visible = false;
+// Mostrar únicamente la variante seleccionada.
+pineVariants.forEach((variant, index) => {
+    variant.visible = index === selectedVariant;
+});
 
             // Adaptar el árbol a la altura del terreno.
             model.position.y = terrainHeight(x, z);
